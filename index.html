@@ -1829,8 +1829,8 @@
             <div class="filter-bar__left">
               <select id="cascade-status-filter" class="filter-select" onchange="renderCascadeView()">
                 <option value="ALL">Fase: Todas</option>
-                <option value="Em andamento">Em andamento</option>
                 <option value="Planejamento">Planejamento</option>
+                <option value="Em andamento">Em andamento</option>
                 <option value="Concluído">Concluído</option>
               </select>
               <select id="cascade-project-filter" class="filter-select" onchange="renderCascadeView()">
@@ -2212,8 +2212,8 @@
         <div class="field">
           <label class="field__label">Status</label>
           <select id="project-status" class="field__input">
-            <option value="Em andamento">Em andamento</option>
             <option value="Planejamento">Planejamento</option>
+            <option value="Em andamento">Em andamento</option>
             <option value="Concluído">Concluído</option>
           </select>
         </div>
@@ -4661,7 +4661,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
         collapsedProjects.clear();
         collapsedEpics.clear();
       } else {
-        ['Em andamento', 'Planejamento', 'Concluído'].forEach(ph => collapsedProjectPhases.add(ph));
+        ['Planejamento', 'Em andamento', 'Concluído'].forEach(ph => collapsedProjectPhases.add(ph));
         getVisibleProjectsForCurrentUser().forEach(p => collapsedProjects.add(p.id));
         state.epics.forEach(e => collapsedEpics.add(e.id));
       }
@@ -4735,8 +4735,8 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
               </div>
               ${editableProj ? `
                 <select class="filter-select non-guest-only" style="height:26px;font-size:11px;padding:0 8px" title="Fase do projeto" onchange="changeProjectStatus('${proj.id}', this.value)">
-                  <option value="Em andamento" ${(proj.status || 'Em andamento') === 'Em andamento' ? 'selected' : ''}>Em andamento</option>
                   <option value="Planejamento" ${proj.status === 'Planejamento' ? 'selected' : ''}>Planejamento</option>
+                  <option value="Em andamento" ${(proj.status || 'Em andamento') === 'Em andamento' ? 'selected' : ''}>Em andamento</option>
                   <option value="Concluído" ${proj.status === 'Concluído' ? 'selected' : ''}>Concluído</option>
                 </select>
                 ${!isDone ? `
@@ -4853,8 +4853,8 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       }
 
       const phases = [
-        { key: 'Em andamento', label: 'Em andamento', badgeClass: 'tag--teal' },
         { key: 'Planejamento', label: 'Planejamento', badgeClass: 'tag--muted' },
+        { key: 'Em andamento', label: 'Em andamento', badgeClass: 'tag--teal' },
         { key: 'Concluído', label: 'Concluído', badgeClass: 'tag--lime-pill' }
       ];
 
