@@ -920,7 +920,7 @@
     .cascade-container {
       display: flex;
       flex-direction: column;
-      gap: 18px;
+      gap: 20px;
     }
     .project-phase-group {
       display: flex;
@@ -931,15 +931,13 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 8px 14px;
-      background: var(--surface-subtle);
-      border: 1px solid var(--line);
-      border-radius: var(--radius-md);
+      padding: 6px 4px;
+      border-bottom: 1.5px solid var(--line);
       cursor: pointer;
       user-select: none;
     }
-    .project-phase-group__head:hover {
-      background: var(--mint-page);
+    .project-phase-group__head:hover .phase-title-text {
+      color: var(--navy-hover);
     }
     .project-phase-group.is-collapsed .project-phase-group__body {
       display: none;
@@ -947,25 +945,35 @@
     .project-phase-group__body {
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 10px;
     }
     .cascade-project {
       border: 1px solid var(--line);
       border-radius: var(--radius-lg);
       background: var(--white);
-      overflow: hidden;
+      overflow: visible;
       box-shadow: var(--shadow-xs);
+      transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    .cascade-project:hover {
+      border-color: var(--muted);
     }
     .cascade-project__header {
-      background: var(--mint-card);
-      padding: 14px 18px;
+      background: var(--white);
+      padding: 13px 16px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 14px;
       flex-wrap: wrap;
       cursor: pointer;
       user-select: none;
+      border-radius: var(--radius-lg);
+    }
+    .cascade-project:not(.is-collapsed) .cascade-project__header {
+      background: var(--surface-subtle);
+      border-bottom-left-radius: 0;
+      border-bottom-right-radius: 0;
     }
     .cascade-project__header:hover {
       background: var(--mint-page);
@@ -975,7 +983,66 @@
       align-items: center;
       gap: 10px;
       flex: 1;
-      min-width: 260px;
+      min-width: 240px;
+    }
+    .cascade-project__right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .card-menu-wrap {
+      position: relative;
+      display: inline-flex;
+    }
+    .card-menu-dropdown {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 4px);
+      min-width: 175px;
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-md);
+      padding: 4px;
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+      z-index: 60;
+    }
+    .card-menu-dropdown.is-open {
+      display: flex;
+    }
+    .card-menu-item {
+      font-family: var(--font-main);
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--navy);
+      background: transparent;
+      border: none;
+      border-radius: 6px;
+      padding: 7px 10px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+    }
+    .card-menu-item:hover {
+      background: var(--mint-page);
+    }
+    .card-menu-item--danger {
+      color: var(--amber);
+    }
+    .card-menu-item--danger:hover {
+      background: var(--amber-bg);
+    }
+    .card-menu-sep {
+      height: 1px;
+      background: var(--line);
+      margin: 3px 4px;
     }
     .chevron-icon {
       width: 18px;
@@ -1405,17 +1472,19 @@
       border: 1px solid var(--line);
       border-radius: var(--radius-lg);
       background: var(--white);
-      overflow: hidden;
+      overflow: visible;
       box-shadow: var(--shadow-xs);
     }
     .org-area-head {
-      background: var(--mint-card);
-      padding: 12px 16px;
+      background: var(--surface-subtle);
+      padding: 11px 16px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
       border-bottom: 1px solid var(--line);
+      border-top-left-radius: var(--radius-lg);
+      border-top-right-radius: var(--radius-lg);
       cursor: pointer;
       user-select: none;
     }
@@ -1424,6 +1493,7 @@
     }
     .org-area-block.is-collapsed .org-area-head {
       border-bottom: none;
+      border-radius: var(--radius-lg);
     }
     .org-area-block.is-collapsed .org-area-body {
       display: none;
@@ -1440,23 +1510,28 @@
     }
     .org-subordinates-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
       gap: 10px;
-      padding-left: 18px;
+      padding-left: 16px;
+      margin-left: 6px;
       border-left: 2px solid var(--teal);
     }
     .team-card {
-      background: var(--surface-subtle);
+      background: var(--white);
       border: 1px solid var(--line);
       border-radius: var(--radius-md);
-      padding: 13px 14px;
+      padding: 11px 14px;
       display: flex;
       flex-direction: column;
       gap: 8px;
+      transition: border-color .15s ease;
+    }
+    .team-card:hover {
+      border-color: var(--muted);
     }
     .team-card--manager {
       background: var(--mint-page);
-      border-color: var(--navy);
+      border-color: rgba(7, 56, 77, 0.35);
     }
 
     .cards-grid {
@@ -1871,28 +1946,28 @@
         <!-- ====================================================================
              ABA 4: EQUIPE & ESTRUTURA ORGANIZACIONAL (ÁREA -> GESTOR -> LIDERADOS)
              ==================================================================== -->
-        <section id="view-team" style="display:none;flex-direction:column;gap:16px">
+        <section id="view-team" style="display:none;flex-direction:column;gap:14px">
           <div class="filter-bar">
             <div class="filter-bar__left">
               <button type="button" class="btn btn--xs btn--ghost" onclick="toggleAllOrgBlocks(true)">Expandir tudo</button>
               <button type="button" class="btn btn--xs btn--ghost" onclick="toggleAllOrgBlocks(false)">Recolher tudo</button>
             </div>
-            <div class="admin-only" style="display:flex;gap:8px">
-              <button type="button" class="btn btn--xs btn--secondary" onclick="openCategoriesModal()">Gerenciar Áreas</button>
+            <div class="admin-only" style="display:flex;gap:8px;align-items:center">
+              <button type="button" class="btn btn--xs btn--secondary" onclick="openCategoriesModal()">Áreas</button>
               <button type="button" class="btn btn--xs btn--secondary" onclick="openShareAccessModal()">Links de acesso</button>
+              <button type="button" class="btn btn--sm btn--primary" id="btn-toggle-new-member" onclick="toggleNewMemberPanel()">+ Novo usuário</button>
             </div>
           </div>
 
-          <div class="admin-only" id="new-member-panel" style="background:var(--surface-subtle);border:1px solid var(--line);border-radius:var(--radius-lg);padding:18px;display:flex;flex-direction:column;gap:14px">
+          <div class="admin-only" id="new-member-panel" style="display:none;background:var(--surface-subtle);border:1px solid var(--line);border-radius:var(--radius-lg);padding:16px;flex-direction:column;gap:12px">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
               <div>
-                <h3 class="t-h3">Cadastrar usuário e estrutura (Área, Gestor, Liderados e Acesso por Projeto)</h3>
-                <p class="t-micro" style="margin:2px 0 0"><strong>Admin Master:</strong> acesso total • <strong>Gestor:</strong> vê tudo da sua área/liderados e delega para outros times • <strong>Liderado:</strong> atua na sua área/equipe • <strong>Acesso por Projeto:</strong> vê apenas projetos escolhidos.</p>
+                <h3 class="t-h3">Cadastrar novo usuário</h3>
+                <p class="t-micro" style="margin:2px 0 0">Defina a área, gestor direto, perfil e projetos vinculados.</p>
               </div>
-              <div style="display:flex;gap:8px">
-                <button type="button" class="btn btn--xs btn--secondary" onclick="openCategoriesModal()">Gerenciar Áreas</button>
-                <button type="button" class="btn btn--xs btn--secondary" onclick="openShareAccessModal()">Links de acesso</button>
-              </div>
+              <button type="button" class="icon-btn" onclick="toggleNewMemberPanel(false)" title="Fechar formulário">
+                <svg class="va-icon" width="15" height="15"><use href="#va-close"/></svg>
+              </button>
             </div>
 
             <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(170px, 1fr));gap:10px;align-items:end">
@@ -2684,9 +2759,11 @@ create table if not exists public.vulp_team (
   access_level text not null default 'member',
   allowed_projects text not null default '[]',
   guest_can_edit boolean not null default true,
+  is_active boolean not null default true,
   access_pin text not null default 'vulp2026',
   created_at timestamptz not null default now()
 );
+alter table public.vulp_team add column if not exists is_active boolean not null default true;
 alter table public.vulp_team add column if not exists email text not null default '';
 alter table public.vulp_team add column if not exists area text not null default 'Operações e PMOC';
 alter table public.vulp_team add column if not exists manager_id text;
@@ -3228,6 +3305,8 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
         if (!['admin', 'manager', 'member', 'project_guest', 'viewer'].includes(m.accessLevel)) m.accessLevel = 'member';
         if (!m.area) m.area = st.categories[0] || 'Operações e PMOC';
         if (typeof m.guestCanEdit !== 'boolean') m.guestCanEdit = true;
+        if (typeof m.isActive !== 'boolean') m.isActive = true;
+        if (m.id === 'u_rafaela') m.isActive = true;
         m.allowedProjects = parseProjectAccessList(m.allowedProjects, m.guestCanEdit ? 'edit' : 'view');
       });
 
@@ -3485,7 +3564,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
         const saved = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
         if (saved && saved.userId) {
           const dbUser = state.team.find(m => m.id === saved.userId);
-          if (dbUser) {
+          if (dbUser && dbUser.isActive !== false) {
             currentSession = {
               mode: dbUser.accessLevel || 'admin',
               userId: dbUser.id,
@@ -3520,7 +3599,8 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       const sel = document.getElementById('login-user-select');
       const params = new URLSearchParams(window.location.search);
       const preUid = params.get('uid');
-      sel.innerHTML = state.team.map(m =>
+      const activeUsers = state.team.filter(m => m.isActive !== false);
+      sel.innerHTML = activeUsers.map(m =>
         `<option value="${m.id}" ${preUid === m.id ? 'selected' : ''}>${m.name} — ${getRoleLabel(m.accessLevel)}${m.area ? ' (' + m.area + ')' : ''}</option>`
       ).join('');
       document.getElementById('login-password-input').value = '';
@@ -3534,6 +3614,10 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       const pwd = document.getElementById('login-password-input').value.trim();
       const member = state.team.find(m => m.id === uid);
       if (!member) return;
+      if (member.isActive === false) {
+        showToast('Este usuário está desativado.');
+        return;
+      }
 
       const expectedPwd = (member.accessPin && member.accessPin.trim()) ? member.accessPin.trim() : 'vulp2026';
       if (!pwd || pwd !== expectedPwd) {
@@ -3803,6 +3887,9 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
             ? Boolean(r.guest_can_edit)
             : (resolvedAllowed.length ? resolvedAllowed.some(x => x.mode === 'edit') : (localExisting?.guestCanEdit !== undefined ? localExisting.guestCanEdit : true)),
           allowedProjects: resolvedAllowed,
+          isActive: r.is_active !== undefined && r.is_active !== null
+            ? Boolean(r.is_active)
+            : (localExisting?.isActive !== undefined ? Boolean(localExisting.isActive) : true),
           accessPin: (r.access_pin && r.access_pin.trim()) ? r.access_pin : 'vulp2026'
         };
       });
@@ -3967,6 +4054,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
         access_level: m.accessLevel || 'member',
         allowed_projects: JSON.stringify(parseProjectAccessList(m.allowedProjects, m.guestCanEdit === false ? 'view' : 'edit')),
         guest_can_edit: m.guestCanEdit !== undefined ? Boolean(m.guestCanEdit) : true,
+        is_active: m.isActive !== undefined ? Boolean(m.isActive) : true,
         access_pin: m.accessPin || 'vulp2026'
       };
     }
@@ -4158,7 +4246,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       const assFilter = document.getElementById('filter-assignee');
       const curAss = assFilter.value;
       const curU = getCurrentUserObj();
-      let filterableMembers = state.team.filter(m => m.accessLevel !== 'viewer');
+      let filterableMembers = state.team.filter(m => m.accessLevel !== 'viewer' && m.isActive !== false);
       if (curU && curU.accessLevel === 'manager') {
         const subs = getSubordinateIds(curU.id);
         filterableMembers = filterableMembers.filter(m => m.id === curU.id || subs.has(m.id));
@@ -4188,7 +4276,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       }
       const newMgrSel = document.getElementById('new-member-manager');
       if (newMgrSel) {
-        const managers = state.team.filter(m => m.accessLevel === 'admin' || m.accessLevel === 'manager');
+        const managers = state.team.filter(m => m.isActive !== false && (m.accessLevel === 'admin' || m.accessLevel === 'manager'));
         newMgrSel.innerHTML = '<option value="">Sem gestor (reporta à diretoria)</option>' +
           managers.map(m => `<option value="${m.id}">${m.name} (${m.area})</option>`).join('');
       }
@@ -4698,6 +4786,18 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       refreshCurrentView();
     }
 
+    function toggleCardDropdownMenu(menuId, ev) {
+      if (ev) ev.stopPropagation();
+      const target = document.getElementById(menuId);
+      const wasOpen = target && target.classList.contains('is-open');
+      document.querySelectorAll('.card-menu-dropdown.is-open').forEach(el => el.classList.remove('is-open'));
+      if (target && !wasOpen) target.classList.add('is-open');
+    }
+
+    document.addEventListener('click', () => {
+      document.querySelectorAll('.card-menu-dropdown.is-open').forEach(el => el.classList.remove('is-open'));
+    });
+
     function renderSingleCascadeProjectHTML(proj, q, admin) {
       const pColor = proj.color || '#07384D';
       const st = getProjectStats(proj.id);
@@ -4709,49 +4809,50 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       const orphanTasks = state.tasks.filter(t => t.projectId === proj.id && !t.epicId && (!q || `${t.code} ${t.title}`.toLowerCase().includes(q)));
       const editableProj = canEditInProject(proj.id);
 
-      const statusBadgeClass = isDone ? 'tag--lime-pill' : (proj.status === 'Planejamento' ? 'tag--muted' : 'tag--teal');
-
       return `
-        <div class="cascade-project ${isProjCollapsed ? 'is-collapsed' : ''}" style="border-left:5px solid ${pColor};${isDone ? 'opacity:0.92;' : ''}">
-          <div class="cascade-project__header" onclick="toggleProjectCollapse('${proj.id}')" style="${isDone ? 'background:var(--surface-subtle);' : ''}">
+        <div class="cascade-project ${isProjCollapsed ? 'is-collapsed' : ''}" style="border-left:4px solid ${pColor};${isDone ? 'opacity:0.86;' : ''}">
+          <div class="cascade-project__header" onclick="toggleProjectCollapse('${proj.id}')">
             <div class="cascade-project__left">
               <span class="chevron-icon">▼</span>
               <span class="code-badge">${proj.code || 'P-?'}</span>
-              <div>
+              <div style="min-width:0">
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
                   <span class="t-h2">${proj.name}</span>
-                  <span class="tag ${statusBadgeClass}" style="font-size:10px">${proj.status || 'Em andamento'}</span>
-                  <span class="tag tag--navy" style="font-size:10px">${proj.category}</span>
+                  <span class="jira-label jira-label--project">${proj.category}</span>
                   <span class="t-micro">Líder: <strong>${owner.name}</strong></span>
                 </div>
-                ${proj.description ? `<div class="t-micro" style="margin-top:2px">${proj.description}</div>` : ''}
+                ${proj.description ? `<div class="t-micro" style="margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:620px">${proj.description}</div>` : ''}
               </div>
             </div>
 
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap" onclick="event.stopPropagation()">
+            <div class="cascade-project__right" onclick="event.stopPropagation()">
               <div style="display:flex;align-items:center;gap:6px;margin-right:4px">
                 <div class="progress-mini"><div class="progress-mini__fill" style="width:${displayPct}%;background:${isDone ? '#1F6E43' : pColor}"></div></div>
                 <span class="t-micro" style="font-weight:700">${displayPct}% (${st.done}/${st.total})</span>
               </div>
+
               ${editableProj ? `
-                <select class="filter-select non-guest-only" style="height:26px;font-size:11px;padding:0 8px" title="Fase do projeto" onchange="changeProjectStatus('${proj.id}', this.value)">
+                <select class="filter-select non-guest-only" style="height:28px;font-size:11px;padding:0 8px" title="Fase do projeto" onchange="changeProjectStatus('${proj.id}', this.value)">
                   <option value="Planejamento" ${proj.status === 'Planejamento' ? 'selected' : ''}>Planejamento</option>
                   <option value="Em andamento" ${(proj.status || 'Em andamento') === 'Em andamento' ? 'selected' : ''}>Em andamento</option>
                   <option value="Concluído" ${proj.status === 'Concluído' ? 'selected' : ''}>Concluído</option>
                 </select>
-                ${!isDone ? `
-                  <button class="btn btn--xs btn--teal non-guest-only" onclick="changeProjectStatus('${proj.id}', 'Concluído')" title="Concluir projeto 100%">Concluir 100%</button>
-                ` : ''}
-                <button class="btn btn--xs btn--secondary non-guest-only" onclick="openProjectModal('${proj.id}')">Editar</button>
-                <button class="btn btn--xs btn--secondary" onclick="openNewDocModal('${proj.id}')">+ Doc</button>
-                <button class="btn btn--xs btn--soft" onclick="openEpicModal(null, '${proj.id}')">+ Épico</button>
                 <button class="btn btn--xs btn--primary" onclick="openTaskModal(null, '${proj.id}')">+ Tarefa</button>
+
+                <div class="card-menu-wrap">
+                  <button type="button" class="icon-btn" style="border-color:var(--line);background:var(--white)" title="Mais ações do projeto" onclick="toggleCardDropdownMenu('proj-menu-${proj.id}', event)">•••</button>
+                  <div class="card-menu-dropdown" id="proj-menu-${proj.id}">
+                    <button type="button" class="card-menu-item" onclick="openEpicModal(null, '${proj.id}')">+ Novo épico</button>
+                    <button type="button" class="card-menu-item" onclick="openNewDocModal('${proj.id}')">+ Novo documento</button>
+                    <button type="button" class="card-menu-item non-guest-only" onclick="openProjectModal('${proj.id}')">Editar projeto</button>
+                    ${!isDone ? `<button type="button" class="card-menu-item non-guest-only" style="font-weight:700" onclick="changeProjectStatus('${proj.id}', 'Concluído')">✓ Concluir 100%</button>` : ''}
+                    ${admin ? `
+                      <div class="card-menu-sep"></div>
+                      <button type="button" class="card-menu-item card-menu-item--danger" onclick="deleteProjectById('${proj.id}', false)">Excluir projeto</button>
+                    ` : ''}
+                  </div>
+                </div>
               ` : `<span class="tag tag--muted" style="font-size:10px">Somente visualização</span>`}
-              ${admin ? `
-                <button class="icon-btn icon-btn--danger" onclick="deleteProjectById('${proj.id}', false)" title="Excluir projeto">
-                  <svg class="va-icon" width="14" height="14"><use href="#va-close"/></svg>
-                </button>
-              ` : ''}
             </div>
           </div>
 
@@ -4872,15 +4973,15 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
               <div style="display:flex;align-items:center;gap:8px">
                 <span class="chevron-icon">▼</span>
                 <span class="tag ${ph.badgeClass}">${ph.label.toUpperCase()}</span>
-                <span class="t-micro" style="font-weight:700;color:var(--navy)">${phaseProjects.length} projeto(s)</span>
+                <span class="t-micro phase-title-text" style="font-weight:700;color:var(--navy)">${phaseProjects.length}</span>
               </div>
-              <span class="t-micro">${isPhaseCollapsed ? 'Clique para expandir' : 'Clique para recolher'}</span>
+              <span class="t-micro">${isPhaseCollapsed ? 'Mostrar' : 'Ocultar'}</span>
             </div>
 
             <div class="project-phase-group__body">
               ${phaseProjects.length
                 ? phaseProjects.map(proj => renderSingleCascadeProjectHTML(proj, q, admin)).join('')
-                : `<div class="t-micro" style="padding:14px 16px;background:var(--white);border:1px dashed var(--line);border-radius:8px;text-align:center">Nenhum projeto na fase "${ph.label}".</div>`}
+                : `<div class="t-micro" style="padding:10px 14px;color:var(--muted)">Nenhum projeto nesta fase.</div>`}
             </div>
           </div>
         `;
@@ -5124,12 +5225,12 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
 
       let assignableUsers;
       if (isProjectGuest()) {
-        assignableUsers = state.team.filter(m => m.accessLevel !== 'viewer' && (m.accessLevel !== 'project_guest' || parseAllowedProjects(m.allowedProjects).some(pid => visProjects.some(vp => vp.id === pid))));
+        assignableUsers = state.team.filter(m => (m.isActive !== false || (existingTask && m.id === existingTask.assigneeId)) && m.accessLevel !== 'viewer' && (m.accessLevel !== 'project_guest' || parseAllowedProjects(m.allowedProjects).some(pid => visProjects.some(vp => vp.id === pid))));
       } else if (u && u.accessLevel === 'manager') {
         const subs = getSubordinateIds(u.id);
-        assignableUsers = state.team.filter(m => m.id === u.id || subs.has(m.id) || (existingTask && m.id === existingTask.assigneeId));
+        assignableUsers = state.team.filter(m => (m.isActive !== false && (m.id === u.id || subs.has(m.id))) || (existingTask && m.id === existingTask.assigneeId));
       } else {
-        assignableUsers = state.team.filter(m => m.accessLevel !== 'viewer' && m.accessLevel !== 'project_guest');
+        assignableUsers = state.team.filter(m => (m.isActive !== false || (existingTask && m.id === existingTask.assigneeId)) && m.accessLevel !== 'viewer' && m.accessLevel !== 'project_guest');
       }
 
       assSel.innerHTML = '<option value="team_all">Juntos (Toda a equipe)</option>' +
@@ -7304,12 +7405,15 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       const admin = isAdmin();
       const container = document.getElementById('org-structure-container');
 
-      const admins = state.team.filter(m => m.accessLevel === 'admin');
-      const projectGuests = state.team.filter(m => m.accessLevel === 'project_guest');
-      const generalViewers = state.team.filter(m => m.accessLevel === 'viewer');
+      const activeTeam = state.team.filter(m => m.isActive !== false);
+      const deactivatedUsers = state.team.filter(m => m.isActive === false);
+
+      const admins = activeTeam.filter(m => m.accessLevel === 'admin');
+      const projectGuests = activeTeam.filter(m => m.accessLevel === 'project_guest');
+      const generalViewers = activeTeam.filter(m => m.accessLevel === 'viewer');
 
       const areaBlocksHtml = state.categories.map(areaName => {
-        const areaUsers = state.team.filter(m => m.area === areaName && (m.accessLevel === 'manager' || m.accessLevel === 'member'));
+        const areaUsers = activeTeam.filter(m => m.area === areaName && (m.accessLevel === 'manager' || m.accessLevel === 'member'));
         const managers = areaUsers.filter(m => m.accessLevel === 'manager');
         const members = areaUsers.filter(m => m.accessLevel === 'member');
         const blockKey = 'area:' + areaName;
@@ -7400,14 +7504,38 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
             </div>
           </div>
         ` : ''}
+
+        ${deactivatedUsers.length ? (() => {
+          const isDeactCollapsed = collapsedOrgBlocks.has('__deactivated__');
+          return `
+            <div class="org-area-block ${isDeactCollapsed ? 'is-collapsed' : ''}" style="opacity:0.88">
+              <div class="org-area-head" style="background:var(--surface-subtle)" onclick="toggleOrgBlockCollapse('__deactivated__')">
+                <div style="display:flex;align-items:center;gap:8px">
+                  <span class="chevron-icon">▼</span>
+                  <span class="tag tag--amber">DESATIVADOS</span>
+                  <span class="t-h3">Usuários Desativados (sem acesso ao sistema)</span>
+                  <span class="t-micro">• ${deactivatedUsers.length} usuário(s)</span>
+                </div>
+                <span class="t-micro">${isDeactCollapsed ? 'Expandir' : 'Recolher'}</span>
+              </div>
+              <div class="org-area-body">
+                <div class="cards-grid">
+                  ${deactivatedUsers.map(d => renderUserCardHTML(d, admin, false)).join('')}
+                </div>
+              </div>
+            </div>
+          `;
+        })() : ''}
       `;
     }
 
     function renderUserCardHTML(m, admin, highlightManager = false, subCount = 0, isMgrCollapsed = false) {
       const lvl = m.accessLevel || 'member';
       const isSelf = currentSession && currentSession.userId === m.id;
+      const isDeactivated = m.isActive === false;
       const activeCount = state.tasks.filter(t => t.assigneeId === m.id && t.status !== 'done').length;
-      const tagClass = (lvl === 'admin' || lvl === 'manager') ? 'tag--lime-pill' : (lvl === 'viewer' ? 'tag--muted' : 'tag--teal');
+      const personalNoProjectCount = state.tasks.filter(t => !t.projectId && (t.assigneeId === m.id || t.createdBy === m.id)).length;
+      const tagClass = isDeactivated ? 'tag--amber' : ((lvl === 'admin' || lvl === 'manager') ? 'tag--lime-pill' : (lvl === 'viewer' ? 'tag--muted' : 'tag--teal'));
       const mgrObj = m.managerId ? state.team.find(x => x.id === m.managerId) : null;
 
       let scopeDetailHtml = '';
@@ -7430,39 +7558,58 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
         if (parts.length) scopeDetailHtml = `<div class="t-micro" style="color:var(--navy)">${parts.join(' • ')}</div>`;
       }
 
+      const hasMenuActions = (admin || isSelf);
       return `
-        <div class="team-card ${highlightManager ? 'team-card--manager' : ''}">
+        <div class="team-card ${highlightManager && !isDeactivated ? 'team-card--manager' : ''}" style="${isDeactivated ? 'background:var(--surface-subtle);border-style:dashed;' : ''}">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
-            <div style="display:flex;align-items:center;gap:10px">
-              <div class="avatar-sm" style="width:32px;height:32px;font-size:11px;${getMemberAvatarStyle(m)}">${getInitials(m.name)}</div>
-              <div>
-                <div class="t-h3">${m.name} ${isSelf ? '<span class="t-micro">(você)</span>' : ''}</div>
-                <div class="t-micro">${m.role} ${m.email ? '• ' + m.email : ''}</div>
-                ${scopeDetailHtml}
+            <div style="display:flex;align-items:center;gap:10px;min-width:0">
+              <div class="avatar-sm" style="width:32px;height:32px;font-size:11px;${isDeactivated ? 'background:var(--muted);color:var(--white);' : getMemberAvatarStyle(m)}">${getInitials(m.name)}</div>
+              <div style="min-width:0">
+                <div class="t-h3" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${m.name} ${isSelf ? '<span class="t-micro">(você)</span>' : ''}</div>
+                <div class="t-micro" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${m.role}${m.email ? ' • ' + m.email : ''}</div>
               </div>
             </div>
-            <span class="tag ${tagClass}">${getRoleLabel(lvl)}</span>
+            <span class="tag ${tagClass}" style="flex-shrink:0">${isDeactivated ? 'DESATIVADO' : getRoleLabel(lvl)}</span>
           </div>
 
-          <div style="display:flex;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px solid var(--line);gap:6px;flex-wrap:wrap">
+          ${scopeDetailHtml}
+
+          <div style="display:flex;justify-content:space-between;align-items:center;padding-top:7px;border-top:1px solid #EEF6F8;gap:6px">
             <span class="t-micro">${activeCount} tarefa(s) ativa(s)</span>
-            <div style="display:flex;gap:6px;align-items:center">
-              ${highlightManager ? `
+            <div style="display:flex;gap:5px;align-items:center">
+              ${highlightManager && !isDeactivated ? `
                 <button type="button" class="btn btn--xs btn--ghost" onclick="toggleOrgManagerCollapse('${m.id}')">
-                  ${isMgrCollapsed ? `▸ Mostrar equipe (${subCount})` : `▾ Recolher equipe (${subCount})`}
+                  ${isMgrCollapsed ? `▸ Equipe (${subCount})` : `▾ Equipe (${subCount})`}
                 </button>
               ` : ''}
-              ${admin ? `<button type="button" class="btn btn--xs btn--soft" onclick="openEditUserModal('${m.id}')">Editar</button>` : ''}
-              ${(admin || isSelf) ? `<button type="button" class="btn btn--xs btn--secondary" onclick="openPasswordModal('${m.id}')">Senha</button>` : ''}
-              ${(admin && !isSelf) ? `
-                <button type="button" class="icon-btn icon-btn--danger" onclick="removeTeamMember('${m.id}')" title="Remover usuário">
-                  <svg class="va-icon" width="13" height="13"><use href="#va-close"/></svg>
-                </button>
+              ${admin ? `<button type="button" class="btn btn--xs btn--secondary" onclick="openEditUserModal('${m.id}')">Editar</button>` : ''}
+              ${hasMenuActions ? `
+                <div class="card-menu-wrap">
+                  <button type="button" class="icon-btn" style="width:26px;height:26px;border-color:var(--line);background:var(--white)" title="Mais opções" onclick="toggleCardDropdownMenu('user-menu-${m.id}', event)">•••</button>
+                  <div class="card-menu-dropdown" id="user-menu-${m.id}">
+                    ${(admin || isSelf) ? `<button type="button" class="card-menu-item" onclick="openPasswordModal('${m.id}')">Alterar senha</button>` : ''}
+                    ${(admin && !isSelf && !isDeactivated) ? `<button type="button" class="card-menu-item card-menu-item--danger" onclick="deactivateTeamMember('${m.id}')">Desativar usuário</button>` : ''}
+                    ${(admin && !isSelf && isDeactivated) ? `<button type="button" class="card-menu-item" style="font-weight:700" onclick="reactivateTeamMember('${m.id}')">Reativar usuário</button>` : ''}
+                    ${(admin && !isSelf) ? `
+                      <div class="card-menu-sep"></div>
+                      <button type="button" class="card-menu-item card-menu-item--danger" onclick="removeTeamMember('${m.id}')">Excluir permanentemente</button>
+                    ` : ''}
+                  </div>
+                </div>
               ` : ''}
             </div>
           </div>
         </div>
       `;
+    }
+
+    function toggleNewMemberPanel(forceState) {
+      const panel = document.getElementById('new-member-panel');
+      const btn = document.getElementById('btn-toggle-new-member');
+      if (!panel) return;
+      const shouldOpen = typeof forceState === 'boolean' ? forceState : (panel.style.display === 'none' || !panel.style.display);
+      panel.style.display = shouldOpen ? 'flex' : 'none';
+      if (btn) btn.textContent = shouldOpen ? 'Fechar cadastro' : '+ Novo usuário';
     }
 
     async function addTeamMember() {
@@ -7518,6 +7665,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
         } catch (e) {}
       }
       populateSelectOptions();
+      toggleNewMemberPanel(false);
       renderTeam();
       showToast(`Usuário "${member.name}" adicionado.`);
     }
@@ -7633,6 +7781,57 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       await safeDbUpsert('vulp_team', toDbTeamMember(m));
       closeModal('password-modal');
       showToast(`Senha de ${m.name} atualizada.`);
+    }
+
+    async function deactivateTeamMember(id) {
+      if (!guardAdminAction()) return;
+      const m = state.team.find(x => x.id === id);
+      if (!m) return;
+      if (m.id === 'u_rafaela' || (m.accessLevel === 'admin' && state.team.filter(x => x.accessLevel === 'admin' && x.isActive !== false).length <= 1)) {
+        showToast('Não é possível desativar a Admin Master principal.');
+        return;
+      }
+
+      const personalTasks = state.tasks.filter(t => !t.projectId && (t.assigneeId === id || t.createdBy === id));
+      const projectTasksCount = state.tasks.filter(t => t.projectId && t.assigneeId === id).length;
+
+      const msg = `Desativar o usuário "${m.name}"?
+
+` +
+        `• O acesso dele ao sistema será bloqueado imediatamente.
+` +
+        `• ${personalTasks.length} item(ns)/rotina(s) pessoais SEM vínculo com projeto serão apagados.
+` +
+        `• ${projectTasksCount} tarefa(s) vinculadas a projetos serão mantidas intactas nos projetos.`;
+
+      if (!confirm(msg)) return;
+
+      m.isActive = false;
+      state.team.forEach(x => { if (x.managerId === id) x.managerId = ''; });
+
+      if (personalTasks.length > 0) {
+        const idsToDelete = new Set(personalTasks.map(t => t.id));
+        state.tasks = state.tasks.filter(t => !idsToDelete.has(t.id));
+        for (const tid of idsToDelete) {
+          await safeDbDelete('vulp_tasks', tid);
+        }
+      }
+
+      await safeDbUpsert('vulp_team', toDbTeamMember(m));
+      populateSelectOptions();
+      refreshCurrentView();
+      showToast(`Usuário "${m.name}" desativado${personalTasks.length ? ` e ${personalTasks.length} item(ns) sem projeto removidos` : ''}.`);
+    }
+
+    async function reactivateTeamMember(id) {
+      if (!guardAdminAction()) return;
+      const m = state.team.find(x => x.id === id);
+      if (!m) return;
+      m.isActive = true;
+      await safeDbUpsert('vulp_team', toDbTeamMember(m));
+      populateSelectOptions();
+      renderTeam();
+      showToast(`Usuário "${m.name}" reativado.`);
     }
 
     async function removeTeamMember(id) {
