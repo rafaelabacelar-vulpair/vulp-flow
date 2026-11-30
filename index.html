@@ -920,7 +920,34 @@
     .cascade-container {
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 18px;
+    }
+    .project-phase-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .project-phase-group__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 14px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      user-select: none;
+    }
+    .project-phase-group__head:hover {
+      background: var(--mint-page);
+    }
+    .project-phase-group.is-collapsed .project-phase-group__body {
+      display: none;
+    }
+    .project-phase-group__body {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
     }
     .cascade-project {
       border: 1px solid var(--line);
@@ -1389,12 +1416,27 @@
       justify-content: space-between;
       gap: 10px;
       border-bottom: 1px solid var(--line);
+      cursor: pointer;
+      user-select: none;
+    }
+    .org-area-head:hover {
+      background: var(--mint-page);
+    }
+    .org-area-block.is-collapsed .org-area-head {
+      border-bottom: none;
+    }
+    .org-area-block.is-collapsed .org-area-body {
+      display: none;
     }
     .org-area-body {
       padding: 14px 16px;
       display: flex;
       flex-direction: column;
       gap: 12px;
+    }
+    .org-manager-group.is-collapsed .org-subordinates-grid,
+    .org-manager-group.is-collapsed .org-manager-empty {
+      display: none;
     }
     .org-subordinates-grid {
       display: grid;
@@ -1785,6 +1827,12 @@
         <section id="view-projects" style="display:none;flex-direction:column;gap:14px">
           <div class="filter-bar">
             <div class="filter-bar__left">
+              <select id="cascade-status-filter" class="filter-select" onchange="renderCascadeView()">
+                <option value="ALL">Fase: Todas</option>
+                <option value="Em andamento">Em andamento</option>
+                <option value="Planejamento">Planejamento</option>
+                <option value="Concluído">Concluído</option>
+              </select>
               <select id="cascade-project-filter" class="filter-select" onchange="renderCascadeView()">
                 <option value="ALL">Todos os projetos visíveis</option>
               </select>
@@ -1824,7 +1872,18 @@
              ABA 4: EQUIPE & ESTRUTURA ORGANIZACIONAL (ÁREA -> GESTOR -> LIDERADOS)
              ==================================================================== -->
         <section id="view-team" style="display:none;flex-direction:column;gap:16px">
-          <div class="admin-only" style="background:var(--surface-subtle);border:1px solid var(--line);border-radius:var(--radius-lg);padding:18px;display:flex;flex-direction:column;gap:14px">
+          <div class="filter-bar">
+            <div class="filter-bar__left">
+              <button type="button" class="btn btn--xs btn--ghost" onclick="toggleAllOrgBlocks(true)">Expandir tudo</button>
+              <button type="button" class="btn btn--xs btn--ghost" onclick="toggleAllOrgBlocks(false)">Recolher tudo</button>
+            </div>
+            <div class="admin-only" style="display:flex;gap:8px">
+              <button type="button" class="btn btn--xs btn--secondary" onclick="openCategoriesModal()">Gerenciar Áreas</button>
+              <button type="button" class="btn btn--xs btn--secondary" onclick="openShareAccessModal()">Links de acesso</button>
+            </div>
+          </div>
+
+          <div class="admin-only" id="new-member-panel" style="background:var(--surface-subtle);border:1px solid var(--line);border-radius:var(--radius-lg);padding:18px;display:flex;flex-direction:column;gap:14px">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
               <div>
                 <h3 class="t-h3">Cadastrar usuário e estrutura (Área, Gestor, Liderados e Acesso por Projeto)</h3>
@@ -4575,6 +4634,14 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
     /* ==========================================================================
        ABA 2: PROJETOS (CASCATA POR ESCOPO DE ACESSO)
        ========================================================================== */
+    let collapsedProjectPhases = new Set();
+
+    function toggleProjectPhaseCollapse(phaseName) {
+      if (collapsedProjectPhases.has(phaseName)) collapsedProjectPhases.delete(phaseName);
+      else collapsedProjectPhases.add(phaseName);
+      renderCascadeView();
+    }
+
     function toggleProjectCollapse(projId) {
       if (collapsedProjects.has(projId)) collapsedProjects.delete(projId);
       else collapsedProjects.add(projId);
@@ -4590,143 +4657,230 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
 
     function toggleAllCascade(expand) {
       if (expand) {
+        collapsedProjectPhases.clear();
         collapsedProjects.clear();
         collapsedEpics.clear();
       } else {
+        ['Em andamento', 'Planejamento', 'Concluído'].forEach(ph => collapsedProjectPhases.add(ph));
         getVisibleProjectsForCurrentUser().forEach(p => collapsedProjects.add(p.id));
         state.epics.forEach(e => collapsedEpics.add(e.id));
       }
       renderCascadeView();
     }
 
-    function renderCascadeView() {
-      const filterProj = document.getElementById('cascade-project-filter')?.value || 'ALL';
-      const q = (document.getElementById('global-search')?.value || '').toLowerCase().trim();
-      const visibleProjs = getVisibleProjectsForCurrentUser();
-      const projectsList = filterProj === 'ALL' ? visibleProjs : visibleProjs.filter(p => p.id === filterProj);
-      const container = document.getElementById('cascade-tree-container');
-      const editable = canEdit();
-      const admin = isAdmin();
-
-      if (!projectsList.length) {
-        container.innerHTML = `<div class="t-cap" style="text-align:center;padding:36px;background:var(--surface-subtle);border-radius:12px">Nenhum projeto disponível no seu escopo atual.</div>`;
+    async function changeProjectStatus(projectId, newStatus) {
+      if (!canEditInProject(projectId)) {
+        showToast('Sem permissão para alterar este projeto.');
         return;
       }
+      const idx = state.projects.findIndex(p => p.id === projectId);
+      if (idx < 0) return;
+      const proj = state.projects[idx];
+      proj.status = newStatus;
 
-      container.innerHTML = projectsList.map(proj => {
-        const pColor = proj.color || '#07384D';
-        const st = getProjectStats(proj.id);
-        const owner = getMember(proj.ownerId);
-        const isProjCollapsed = collapsedProjects.has(proj.id);
-        const pEpics = state.epics.filter(e => e.projectId === proj.id);
-        const orphanTasks = state.tasks.filter(t => t.projectId === proj.id && !t.epicId && (!q || `${t.code} ${t.title}`.toLowerCase().includes(q)));
+      if (newStatus === 'Concluído') {
+        const openTasks = state.tasks.filter(t => t.projectId === projectId && t.status !== 'done');
+        if (openTasks.length > 0 && confirm(`O projeto "${proj.code} • ${proj.name}" ainda possui ${openTasks.length} tarefa(s) em aberto. Deseja marcá-las como concluídas também (100%)?`)) {
+          for (const t of openTasks) {
+            t.status = 'done';
+            await safeDbUpsert('vulp_tasks', toDbTask(t));
+          }
+        }
+        collapsedProjects.add(projectId);
+      }
 
-        return `
-          <div class="cascade-project ${isProjCollapsed ? 'is-collapsed' : ''}" style="border-left:5px solid ${pColor}">
-            <div class="cascade-project__header" onclick="toggleProjectCollapse('${proj.id}')">
-              <div class="cascade-project__left">
-                <span class="chevron-icon">▼</span>
-                <span class="code-badge">${proj.code || 'P-?'}</span>
-                <div>
-                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-                    <span class="t-h2">${proj.name}</span>
-                    <span class="tag tag--navy" style="font-size:10px">${proj.category}</span>
-                    <span class="t-micro">Líder: <strong>${owner.name}</strong></span>
-                  </div>
-                  ${proj.description ? `<div class="t-micro" style="margin-top:2px">${proj.description}</div>` : ''}
+      await safeDbUpsert('vulp_projects', {
+        id: proj.id, code: proj.code, name: proj.name, owner_id: proj.ownerId || null,
+        category: proj.category, status: proj.status, color: proj.color || '#07384D',
+        deadline: proj.deadline || null, description: proj.description || ''
+      });
+      showToast(`Projeto ${proj.code} marcado como "${newStatus}".`);
+      refreshCurrentView();
+    }
+
+    function renderSingleCascadeProjectHTML(proj, q, admin) {
+      const pColor = proj.color || '#07384D';
+      const st = getProjectStats(proj.id);
+      const isDone = proj.status === 'Concluído';
+      const displayPct = isDone ? 100 : st.pct;
+      const owner = getMember(proj.ownerId);
+      const isProjCollapsed = collapsedProjects.has(proj.id);
+      const pEpics = state.epics.filter(e => e.projectId === proj.id);
+      const orphanTasks = state.tasks.filter(t => t.projectId === proj.id && !t.epicId && (!q || `${t.code} ${t.title}`.toLowerCase().includes(q)));
+      const editableProj = canEditInProject(proj.id);
+
+      const statusBadgeClass = isDone ? 'tag--lime-pill' : (proj.status === 'Planejamento' ? 'tag--muted' : 'tag--teal');
+
+      return `
+        <div class="cascade-project ${isProjCollapsed ? 'is-collapsed' : ''}" style="border-left:5px solid ${pColor};${isDone ? 'opacity:0.92;' : ''}">
+          <div class="cascade-project__header" onclick="toggleProjectCollapse('${proj.id}')" style="${isDone ? 'background:var(--surface-subtle);' : ''}">
+            <div class="cascade-project__left">
+              <span class="chevron-icon">▼</span>
+              <span class="code-badge">${proj.code || 'P-?'}</span>
+              <div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                  <span class="t-h2">${proj.name}</span>
+                  <span class="tag ${statusBadgeClass}" style="font-size:10px">${proj.status || 'Em andamento'}</span>
+                  <span class="tag tag--navy" style="font-size:10px">${proj.category}</span>
+                  <span class="t-micro">Líder: <strong>${owner.name}</strong></span>
                 </div>
-              </div>
-
-              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap" onclick="event.stopPropagation()">
-                <div style="display:flex;align-items:center;gap:6px;margin-right:4px">
-                  <div class="progress-mini"><div class="progress-mini__fill" style="width:${st.pct}%;background:${pColor}"></div></div>
-                  <span class="t-micro" style="font-weight:700">${st.pct}% (${st.done}/${st.total})</span>
-                </div>
-                ${canEditInProject(proj.id) ? `
-                  <button class="btn btn--xs btn--secondary non-guest-only" onclick="openProjectModal('${proj.id}')">Editar</button>
-                  <button class="btn btn--xs btn--secondary" onclick="openNewDocModal('${proj.id}')">+ Doc</button>
-                  <button class="btn btn--xs btn--soft" onclick="openEpicModal(null, '${proj.id}')">+ Épico</button>
-                  <button class="btn btn--xs btn--primary" onclick="openTaskModal(null, '${proj.id}')">+ Tarefa</button>
-                ` : `<span class="tag tag--muted" style="font-size:10px">Somente visualização</span>`}
-                ${admin ? `
-                  <button class="icon-btn icon-btn--danger" onclick="deleteProjectById('${proj.id}', false)" title="Excluir projeto">
-                    <svg class="va-icon" width="14" height="14"><use href="#va-close"/></svg>
-                  </button>
-                ` : ''}
+                ${proj.description ? `<div class="t-micro" style="margin-top:2px">${proj.description}</div>` : ''}
               </div>
             </div>
 
-            <div class="cascade-project__body">
-              ${pEpics.map(epic => {
-                const eColor = epic.color || '#5ADCE8';
-                const eSt = getEpicStats(epic.id);
-                const eOwner = getMember(epic.ownerId);
-                const isEpicCollapsed = collapsedEpics.has(epic.id);
-                const eTasks = state.tasks.filter(t => t.epicId === epic.id && (!q || `${t.code} ${t.title}`.toLowerCase().includes(q)));
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap" onclick="event.stopPropagation()">
+              <div style="display:flex;align-items:center;gap:6px;margin-right:4px">
+                <div class="progress-mini"><div class="progress-mini__fill" style="width:${displayPct}%;background:${isDone ? '#1F6E43' : pColor}"></div></div>
+                <span class="t-micro" style="font-weight:700">${displayPct}% (${st.done}/${st.total})</span>
+              </div>
+              ${editableProj ? `
+                <select class="filter-select non-guest-only" style="height:26px;font-size:11px;padding:0 8px" title="Fase do projeto" onchange="changeProjectStatus('${proj.id}', this.value)">
+                  <option value="Em andamento" ${(proj.status || 'Em andamento') === 'Em andamento' ? 'selected' : ''}>Em andamento</option>
+                  <option value="Planejamento" ${proj.status === 'Planejamento' ? 'selected' : ''}>Planejamento</option>
+                  <option value="Concluído" ${proj.status === 'Concluído' ? 'selected' : ''}>Concluído</option>
+                </select>
+                ${!isDone ? `
+                  <button class="btn btn--xs btn--teal non-guest-only" onclick="changeProjectStatus('${proj.id}', 'Concluído')" title="Concluir projeto 100%">Concluir 100%</button>
+                ` : ''}
+                <button class="btn btn--xs btn--secondary non-guest-only" onclick="openProjectModal('${proj.id}')">Editar</button>
+                <button class="btn btn--xs btn--secondary" onclick="openNewDocModal('${proj.id}')">+ Doc</button>
+                <button class="btn btn--xs btn--soft" onclick="openEpicModal(null, '${proj.id}')">+ Épico</button>
+                <button class="btn btn--xs btn--primary" onclick="openTaskModal(null, '${proj.id}')">+ Tarefa</button>
+              ` : `<span class="tag tag--muted" style="font-size:10px">Somente visualização</span>`}
+              ${admin ? `
+                <button class="icon-btn icon-btn--danger" onclick="deleteProjectById('${proj.id}', false)" title="Excluir projeto">
+                  <svg class="va-icon" width="14" height="14"><use href="#va-close"/></svg>
+                </button>
+              ` : ''}
+            </div>
+          </div>
 
-                return `
-                  <div class="cascade-epic ${isEpicCollapsed ? 'is-collapsed' : ''}" style="border-left:4px solid ${eColor}">
-                    <div class="cascade-epic__header" onclick="toggleEpicCollapse('${epic.id}', event)">
-                      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-                        <span class="chevron-icon">▼</span>
-                        <span class="jira-label jira-label--epic">
-                          <span class="jira-dot" style="background:${eColor}"></span>
-                          <span>${epic.code || 'E-?'}</span>
-                        </span>
-                        <span class="t-h3">${epic.title}</span>
-                        <span class="t-micro">• ${eOwner.name} • ${eSt.done}/${eSt.total} tarefas (${eSt.pct}%)</span>
-                      </div>
+          <div class="cascade-project__body">
+            ${pEpics.map(epic => {
+              const eColor = epic.color || '#5ADCE8';
+              const eSt = getEpicStats(epic.id);
+              const eOwner = getMember(epic.ownerId);
+              const isEpicCollapsed = collapsedEpics.has(epic.id);
+              const eTasks = state.tasks.filter(t => t.epicId === epic.id && (!q || `${t.code} ${t.title}`.toLowerCase().includes(q)));
 
-                      <div style="display:flex;align-items:center;gap:6px" onclick="event.stopPropagation()">
-                        ${canEditInProject(proj.id) ? `
-                          <button class="btn btn--xs btn--ghost" onclick="openEpicModal('${epic.id}')">Editar</button>
-                          <button class="btn btn--xs btn--secondary" onclick="openTaskModal(null, '${proj.id}', '${epic.id}')">+ Tarefa</button>
-                        ` : ''}
-                        ${admin ? `
-                          <button class="icon-btn icon-btn--danger" onclick="deleteEpicById('${epic.id}', false)" title="Excluir épico">
-                            <svg class="va-icon" width="13" height="13"><use href="#va-close"/></svg>
-                          </button>
-                        ` : ''}
-                      </div>
+              return `
+                <div class="cascade-epic ${isEpicCollapsed ? 'is-collapsed' : ''}" style="border-left:4px solid ${eColor}">
+                  <div class="cascade-epic__header" onclick="toggleEpicCollapse('${epic.id}', event)">
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                      <span class="chevron-icon">▼</span>
+                      <span class="jira-label jira-label--epic">
+                        <span class="jira-dot" style="background:${eColor}"></span>
+                        <span>${epic.code || 'E-?'}</span>
+                      </span>
+                      <span class="t-h3">${epic.title}</span>
+                      <span class="t-micro">• ${eOwner.name} • ${eSt.done}/${eSt.total} tarefas (${eSt.pct}%)</span>
                     </div>
 
-                    <div class="cascade-epic__body">
-                      ${eTasks.length ? eTasks.map(t => renderCascadeTaskLineHTML(t)).join('') :
-                        `<div class="t-micro" style="padding:10px 14px 10px 32px">Nenhuma tarefa neste épico.</div>`}
+                    <div style="display:flex;align-items:center;gap:6px" onclick="event.stopPropagation()">
+                      ${editableProj ? `
+                        <button class="btn btn--xs btn--ghost" onclick="openEpicModal('${epic.id}')">Editar</button>
+                        <button class="btn btn--xs btn--secondary" onclick="openTaskModal(null, '${proj.id}', '${epic.id}')">+ Tarefa</button>
+                      ` : ''}
+                      ${admin ? `
+                        <button class="icon-btn icon-btn--danger" onclick="deleteEpicById('${epic.id}', false)" title="Excluir épico">
+                          <svg class="va-icon" width="13" height="13"><use href="#va-close"/></svg>
+                        </button>
+                      ` : ''}
                     </div>
                   </div>
-                `;
-              }).join('')}
 
-              ${orphanTasks.length ? `
-                <div class="cascade-epic" style="border-style:dashed">
-                  <div class="cascade-epic__header" style="cursor:default">
-                    <span class="t-micro" style="font-weight:700">Tarefas vinculadas apenas ao projeto (sem épico)</span>
-                  </div>
                   <div class="cascade-epic__body">
-                    ${orphanTasks.map(t => renderCascadeTaskLineHTML(t)).join('')}
+                    ${eTasks.length ? eTasks.map(t => renderCascadeTaskLineHTML(t)).join('') :
+                      `<div class="t-micro" style="padding:10px 14px 10px 32px">Nenhuma tarefa neste épico.</div>`}
                   </div>
                 </div>
-              ` : ''}
+              `;
+            }).join('')}
 
-              ${(() => {
-                const pDocs = state.docs.filter(d => d.projectId === proj.id);
-                if (!pDocs.length) return '';
-                return `
-                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 12px;background:var(--mint-page);border:1px solid var(--line);border-radius:8px">
-                    <span class="t-micro" style="font-weight:700;color:var(--navy)">Documentos (${pDocs.length}):</span>
-                    ${pDocs.map(d => `
-                      <button type="button" class="btn btn--xs btn--secondary" onclick="openProjectDoc('${proj.id}', '${d.id}')" title="Abrir documento">
-                        ${escapeHtmlText(d.title.replace(/\.(md|markdown|txt)$/i, ''))}
-                      </button>
-                    `).join('')}
-                  </div>
-                `;
-              })()}
+            ${orphanTasks.length ? `
+              <div class="cascade-epic" style="border-style:dashed">
+                <div class="cascade-epic__header" style="cursor:default">
+                  <span class="t-micro" style="font-weight:700">Tarefas vinculadas apenas ao projeto (sem épico)</span>
+                </div>
+                <div class="cascade-epic__body">
+                  ${orphanTasks.map(t => renderCascadeTaskLineHTML(t)).join('')}
+                </div>
+              </div>
+            ` : ''}
 
-              ${(!pEpics.length && !orphanTasks.length) ? `
-                <div class="t-micro" style="text-align:center;padding:12px">Este projeto ainda não possui épicos ou tarefas.</div>
-              ` : ''}
+            ${(() => {
+              const pDocs = state.docs.filter(d => d.projectId === proj.id);
+              if (!pDocs.length) return '';
+              return `
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 12px;background:var(--mint-page);border:1px solid var(--line);border-radius:8px">
+                  <span class="t-micro" style="font-weight:700;color:var(--navy)">Documentos (${pDocs.length}):</span>
+                  ${pDocs.map(d => `
+                    <button type="button" class="btn btn--xs btn--secondary" onclick="openProjectDoc('${proj.id}', '${d.id}')" title="Abrir documento">
+                      ${escapeHtmlText(d.title.replace(/\.(md|markdown|txt)$/i, ''))}
+                    </button>
+                  `).join('')}
+                </div>
+              `;
+            })()}
+
+            ${(!pEpics.length && !orphanTasks.length) ? `
+              <div class="t-micro" style="text-align:center;padding:12px">Este projeto ainda não possui épicos ou tarefas.</div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCascadeView() {
+      const filterProj = document.getElementById('cascade-project-filter')?.value || 'ALL';
+      const filterStatusEl = document.getElementById('cascade-status-filter');
+      const filterStatus = filterStatusEl?.value || 'ALL';
+      if (filterStatusEl) filterStatusEl.classList.toggle('is-filtered', filterStatus !== 'ALL');
+
+      const q = (document.getElementById('global-search')?.value || '').toLowerCase().trim();
+      const visibleProjs = getVisibleProjectsForCurrentUser();
+      let projectsList = filterProj === 'ALL' ? visibleProjs : visibleProjs.filter(p => p.id === filterProj);
+      if (filterStatus !== 'ALL') {
+        projectsList = projectsList.filter(p => (p.status || 'Em andamento') === filterStatus);
+      }
+
+      const container = document.getElementById('cascade-tree-container');
+      const admin = isAdmin();
+
+      if (!projectsList.length) {
+        container.innerHTML = `<div class="t-cap" style="text-align:center;padding:36px;background:var(--surface-subtle);border-radius:12px">Nenhum projeto encontrado para os filtros selecionados.</div>`;
+        return;
+      }
+
+      const phases = [
+        { key: 'Em andamento', label: 'Em andamento', badgeClass: 'tag--teal' },
+        { key: 'Planejamento', label: 'Planejamento', badgeClass: 'tag--muted' },
+        { key: 'Concluído', label: 'Concluído', badgeClass: 'tag--lime-pill' }
+      ];
+
+      const activePhases = filterStatus === 'ALL'
+        ? phases
+        : phases.filter(ph => ph.key === filterStatus);
+
+      container.innerHTML = activePhases.map(ph => {
+        const phaseProjects = projectsList.filter(p => (p.status || 'Em andamento') === ph.key);
+        const isPhaseCollapsed = collapsedProjectPhases.has(ph.key);
+
+        return `
+          <div class="project-phase-group ${isPhaseCollapsed ? 'is-collapsed' : ''}">
+            <div class="project-phase-group__head" onclick="toggleProjectPhaseCollapse('${ph.key}')">
+              <div style="display:flex;align-items:center;gap:8px">
+                <span class="chevron-icon">▼</span>
+                <span class="tag ${ph.badgeClass}">${ph.label.toUpperCase()}</span>
+                <span class="t-micro" style="font-weight:700;color:var(--navy)">${phaseProjects.length} projeto(s)</span>
+              </div>
+              <span class="t-micro">${isPhaseCollapsed ? 'Clique para expandir' : 'Clique para recolher'}</span>
+            </div>
+
+            <div class="project-phase-group__body">
+              ${phaseProjects.length
+                ? phaseProjects.map(proj => renderSingleCascadeProjectHTML(proj, q, admin)).join('')
+                : `<div class="t-micro" style="padding:14px 16px;background:var(--white);border:1px dashed var(--line);border-radius:8px;text-align:center">Nenhum projeto na fase "${ph.label}".</div>`}
             </div>
           </div>
         `;
@@ -7118,6 +7272,34 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       renderProjectPermPicker('new');
     }
 
+    let collapsedOrgBlocks = new Set();
+    let collapsedOrgManagers = new Set();
+
+    function toggleOrgBlockCollapse(blockKey) {
+      if (collapsedOrgBlocks.has(blockKey)) collapsedOrgBlocks.delete(blockKey);
+      else collapsedOrgBlocks.add(blockKey);
+      renderTeam();
+    }
+
+    function toggleOrgManagerCollapse(mgrId) {
+      if (collapsedOrgManagers.has(mgrId)) collapsedOrgManagers.delete(mgrId);
+      else collapsedOrgManagers.add(mgrId);
+      renderTeam();
+    }
+
+    function toggleAllOrgBlocks(expand) {
+      if (expand) {
+        collapsedOrgBlocks.clear();
+        collapsedOrgManagers.clear();
+      } else {
+        collapsedOrgBlocks.add('__admins__');
+        collapsedOrgBlocks.add('__guests__');
+        state.categories.forEach(c => collapsedOrgBlocks.add('area:' + c));
+        state.team.filter(m => m.accessLevel === 'manager').forEach(m => collapsedOrgManagers.add(m.id));
+      }
+      renderTeam();
+    }
+
     function renderTeam() {
       const admin = isAdmin();
       const container = document.getElementById('org-structure-container');
@@ -7130,27 +7312,32 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
         const areaUsers = state.team.filter(m => m.area === areaName && (m.accessLevel === 'manager' || m.accessLevel === 'member'));
         const managers = areaUsers.filter(m => m.accessLevel === 'manager');
         const members = areaUsers.filter(m => m.accessLevel === 'member');
+        const blockKey = 'area:' + areaName;
+        const isAreaCollapsed = collapsedOrgBlocks.has(blockKey);
 
         return `
-          <div class="org-area-block">
-            <div class="org-area-head">
-              <div style="display:flex;align-items:center;gap:8px">
+          <div class="org-area-block ${isAreaCollapsed ? 'is-collapsed' : ''}">
+            <div class="org-area-head" onclick="toggleOrgBlockCollapse('${blockKey.replace(/'/g, "\'")}')">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <span class="chevron-icon">▼</span>
                 <span class="tag tag--navy">ÁREA</span>
                 <span class="t-h2">${areaName}</span>
                 <span class="t-micro">• ${managers.length} gestor(es) • ${members.length} liderado(s)</span>
               </div>
+              <span class="t-micro">${isAreaCollapsed ? 'Expandir' : 'Recolher'}</span>
             </div>
             <div class="org-area-body">
               ${managers.length ? managers.map(mgr => {
                 const directReports = members.filter(sub => sub.managerId === mgr.id);
+                const isMgrCollapsed = collapsedOrgManagers.has(mgr.id);
                 return `
-                  <div style="display:flex;flex-direction:column;gap:8px">
-                    ${renderUserCardHTML(mgr, admin, true)}
+                  <div class="org-manager-group ${isMgrCollapsed ? 'is-collapsed' : ''}" style="display:flex;flex-direction:column;gap:8px">
+                    ${renderUserCardHTML(mgr, admin, true, directReports.length, isMgrCollapsed)}
                     ${directReports.length ? `
                       <div class="org-subordinates-grid">
                         ${directReports.map(sub => renderUserCardHTML(sub, admin, false)).join('')}
                       </div>
-                    ` : `<div class="t-micro" style="padding-left:18px">Nenhum liderado vinculado diretamente a ${mgr.name}.</div>`}
+                    ` : `<div class="t-micro org-manager-empty" style="padding-left:18px">Nenhum liderado vinculado diretamente a ${mgr.name}.</div>`}
                   </div>
                 `;
               }).join('') : `<div class="t-micro">Nenhum gestor definido para esta área.</div>`}
@@ -7172,13 +7359,19 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
         `;
       }).join('');
 
+      const isAdminsCollapsed = collapsedOrgBlocks.has('__admins__');
+      const isGuestsCollapsed = collapsedOrgBlocks.has('__guests__');
+
       container.innerHTML = `
-        <div class="org-area-block">
-          <div class="org-area-head">
+        <div class="org-area-block ${isAdminsCollapsed ? 'is-collapsed' : ''}">
+          <div class="org-area-head" onclick="toggleOrgBlockCollapse('__admins__')">
             <div style="display:flex;align-items:center;gap:8px">
+              <span class="chevron-icon">▼</span>
               <span class="tag tag--lime-pill">ADMIN MASTER</span>
               <span class="t-h3">Administração Geral do Vulp Flow</span>
+              <span class="t-micro">• ${admins.length} usuário(s)</span>
             </div>
+            <span class="t-micro">${isAdminsCollapsed ? 'Expandir' : 'Recolher'}</span>
           </div>
           <div class="org-area-body">
             <div class="cards-grid">
@@ -7190,12 +7383,15 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
         ${areaBlocksHtml}
 
         ${(projectGuests.length || generalViewers.length) ? `
-          <div class="org-area-block">
-            <div class="org-area-head">
+          <div class="org-area-block ${isGuestsCollapsed ? 'is-collapsed' : ''}">
+            <div class="org-area-head" onclick="toggleOrgBlockCollapse('__guests__')">
               <div style="display:flex;align-items:center;gap:8px">
+                <span class="chevron-icon">▼</span>
                 <span class="tag tag--teal">ACESSOS ESPECÍFICOS & VISUALIZADORES</span>
                 <span class="t-h3">Compartilhamento por Projeto ou Leitura Geral</span>
+                <span class="t-micro">• ${projectGuests.length + generalViewers.length} usuário(s)</span>
               </div>
+              <span class="t-micro">${isGuestsCollapsed ? 'Expandir' : 'Recolher'}</span>
             </div>
             <div class="org-area-body">
               <div class="cards-grid">
@@ -7207,7 +7403,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       `;
     }
 
-    function renderUserCardHTML(m, admin, highlightManager = false) {
+    function renderUserCardHTML(m, admin, highlightManager = false, subCount = 0, isMgrCollapsed = false) {
       const lvl = m.accessLevel || 'member';
       const isSelf = currentSession && currentSession.userId === m.id;
       const activeCount = state.tasks.filter(t => t.assigneeId === m.id && t.status !== 'done').length;
@@ -7251,6 +7447,11 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
           <div style="display:flex;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px solid var(--line);gap:6px;flex-wrap:wrap">
             <span class="t-micro">${activeCount} tarefa(s) ativa(s)</span>
             <div style="display:flex;gap:6px;align-items:center">
+              ${highlightManager ? `
+                <button type="button" class="btn btn--xs btn--ghost" onclick="toggleOrgManagerCollapse('${m.id}')">
+                  ${isMgrCollapsed ? `▸ Mostrar equipe (${subCount})` : `▾ Recolher equipe (${subCount})`}
+                </button>
+              ` : ''}
               ${admin ? `<button type="button" class="btn btn--xs btn--soft" onclick="openEditUserModal('${m.id}')">Editar</button>` : ''}
               ${(admin || isSelf) ? `<button type="button" class="btn btn--xs btn--secondary" onclick="openPasswordModal('${m.id}')">Senha</button>` : ''}
               ${(admin && !isSelf) ? `
@@ -7489,4 +7690,3 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
   </script>
 </body>
 </html>
-
