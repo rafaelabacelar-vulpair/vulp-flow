@@ -714,14 +714,32 @@
       color: var(--navy);
       overflow: hidden;
     }
+    .external-doc-open-banner {
+      margin: 14px 36px 0;
+      background: var(--white);
+      border: 1.5px solid var(--teal);
+      border-radius: var(--radius-lg);
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      box-shadow: var(--shadow-xs);
+    }
+    .external-doc-open-banner.is-blocked {
+      background: var(--amber-bg);
+      border-color: var(--amber);
+    }
     .external-doc-embed-wrap {
-      margin: 14px 36px 24px;
+      margin: 12px 36px 24px;
       border: 1px solid var(--line);
       border-radius: var(--radius-lg);
       overflow: hidden;
       background: var(--surface-subtle);
       display: flex;
       flex-direction: column;
+      position: relative;
     }
     .external-doc-embed-bar {
       background: var(--navy);
@@ -732,6 +750,13 @@
       justify-content: space-between;
       font-size: 12px;
       gap: 8px;
+      flex-wrap: wrap;
+    }
+    .external-doc-iframe-stage {
+      position: relative;
+      width: 100%;
+      min-height: 540px;
+      background: var(--white);
     }
     .external-doc-iframe {
       width: 100%;
@@ -739,6 +764,20 @@
       border: none;
       background: var(--white);
       display: block;
+    }
+    .external-doc-fallback-overlay {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 12px;
+      padding: 36px 24px;
+      background: var(--surface-subtle);
+      border-top: 1px solid var(--line);
+    }
+    .external-doc-embed-wrap.is-iframe-blocked .external-doc-fallback-overlay {
+      display: flex;
     }
 
     .doc-version-badge {
@@ -1248,47 +1287,76 @@
     /* ==========================================================================
        DOCUMENTAÇÃO ESTILO CONFLUENCE (WYSIWYG RICH PAGE EDITOR + IMAGENS)
        ========================================================================== */
-    .conf-workspace {
-      display: grid;
-      grid-template-columns: 260px 1fr;
-      gap: 18px;
-      min-height: 600px;
-      align-items: start;
+    .docs-tree-container {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
     }
-    .conf-sidebar {
-      background: var(--surface-subtle);
+    .doc-project-block {
       border: 1px solid var(--line);
       border-radius: var(--radius-lg);
-      padding: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      position: sticky;
-      top: 76px;
-      max-height: calc(100vh - 110px);
-      overflow-y: auto;
+      background: var(--white);
+      overflow: visible;
+      box-shadow: var(--shadow-xs);
     }
-    .conf-page-item {
-      padding: 9px 11px;
-      border-radius: var(--radius-md);
-      border: 1px solid transparent;
-      background: transparent;
-      text-align: left;
+    .doc-project-head {
+      background: var(--surface-subtle);
+      padding: 11px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid var(--line);
+      border-top-left-radius: var(--radius-lg);
+      border-top-right-radius: var(--radius-lg);
       cursor: pointer;
-      color: var(--navy);
-      font-family: var(--font-main);
+      user-select: none;
+    }
+    .doc-project-head:hover {
+      background: var(--mint-page);
+    }
+    .doc-project-block.is-collapsed .doc-project-head {
+      border-bottom: none;
+      border-radius: var(--radius-lg);
+    }
+    .doc-project-block.is-collapsed .doc-project-body {
+      display: none;
+    }
+    .doc-project-body {
+      padding: 14px 16px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 10px;
+    }
+    .doc-item-card {
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
       display: flex;
       flex-direction: column;
-      gap: 3px;
-      transition: all .12s;
+      gap: 8px;
+      cursor: pointer;
+      transition: border-color .15s ease, box-shadow .15s ease, transform .1s ease;
     }
-    .conf-page-item:hover { background: var(--mint-page); }
-    .conf-page-item.is-active {
-      background: var(--navy);
-      color: var(--white);
-      font-weight: 700;
+    .doc-item-card:hover {
+      border-color: var(--navy);
+      box-shadow: var(--shadow-sm);
+      transform: translateY(-1px);
     }
-    .conf-page-item.is-active .t-micro { color: var(--teal); }
+    .doc-reader-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 10px 16px;
+      background: var(--surface-subtle);
+      border-bottom: 1px solid var(--line);
+    }
+    .conf-workspace {
+      display: block;
+    }
 
     .conf-page-card {
       border: 1px solid var(--line);
@@ -1926,17 +1994,24 @@
              ABA 3: DOCUMENTOS (ESTILO CONFLUENCE — EDIÇÃO RICA + IMAGENS)
              ==================================================================== -->
         <section id="view-docs" style="display:none;flex-direction:column;gap:14px">
-          <div class="filter-bar">
+          <div class="filter-bar" id="docs-main-filter-bar">
             <div class="filter-bar__left">
-              <select id="wiki-project-filter" class="filter-select" onchange="renderGlobalWiki()">
-                <option value="ALL">Todos os documentos</option>
+              <select id="wiki-project-filter" class="filter-select" onchange="activeGlobalDocId = null; renderGlobalWiki()">
+                <option value="ALL">Projeto: Todos</option>
               </select>
+              <select id="wiki-type-filter" class="filter-select" onchange="activeGlobalDocId = null; renderGlobalWiki()">
+                <option value="ALL">Tipo: Todos</option>
+                <option value="page">Páginas</option>
+                <option value="link">Planilhas & Links</option>
+              </select>
+              <button type="button" class="btn btn--xs btn--ghost" onclick="toggleAllDocProjectBlocks(true)">Expandir tudo</button>
+              <button type="button" class="btn btn--xs btn--ghost" onclick="toggleAllDocProjectBlocks(false)">Recolher tudo</button>
             </div>
-            <div class="editor-only" style="display:flex;gap:8px;align-items:center">
+            <div class="editor-only" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
               <input type="file" id="conf-image-upload-input" accept="image/*" style="position:fixed;left:-9999px;opacity:0" onchange="handleConfluenceImageUpload(event)" />
               <input type="file" id="md-file-upload-input" accept=".md,.markdown,.txt,.html" multiple style="position:fixed;left:-9999px;opacity:0" onchange="handleMarkdownFileUpload(event)" />
-              <button type="button" class="btn btn--sm btn--secondary" onclick="triggerDocFileUpload()">Importar arquivo</button>
-              <button type="button" class="btn btn--sm btn--teal" onclick="openNewLinkDocModal()">+ Link / Planilha</button>
+              <button type="button" class="btn btn--sm btn--secondary" onclick="triggerDocFileUpload()">Importar</button>
+              <button type="button" class="btn btn--sm btn--secondary" onclick="openNewLinkDocModal()">+ Link / Planilha</button>
               <button type="button" class="btn btn--sm btn--primary" onclick="openNewDocModal()">+ Nova página</button>
             </div>
           </div>
@@ -3165,6 +3240,82 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       return raw;
     }
 
+
+    let _extIframeTimers = {};
+
+    function scheduleExternalIframeWatchdog(docId) {
+      if (_extIframeTimers[docId]) clearTimeout(_extIframeTimers[docId]);
+      _extIframeTimers[docId] = setTimeout(() => {
+        const ifr = document.getElementById('ext-iframe-' + docId);
+        if (!ifr || ifr.dataset.loadedOk === '1') return;
+        markExternalIframeBlocked(docId, false);
+      }, 6000);
+    }
+
+    function onExternalIframeLoad(docId) {
+      const ifr = document.getElementById('ext-iframe-' + docId);
+      if (!ifr) return;
+      if (_extIframeTimers[docId]) clearTimeout(_extIframeTimers[docId]);
+
+      let isBlocked = false;
+      try {
+        const doc = ifr.contentDocument || (ifr.contentWindow && ifr.contentWindow.document);
+        if (doc) {
+          const href = doc.location ? String(doc.location.href || '') : '';
+          const bodyText = doc.body ? String(doc.body.innerText || '').trim() : '';
+          if (href === 'about:blank' || href.startsWith('chrome-error://') || !bodyText) {
+            isBlocked = true;
+          }
+        }
+      } catch (crossOriginErr) {
+        isBlocked = false;
+      }
+
+      if (isBlocked) {
+        markExternalIframeBlocked(docId, true);
+      } else {
+        ifr.dataset.loadedOk = '1';
+      }
+    }
+
+    function markExternalIframeBlocked(docId, hideIframe = true) {
+      const wrap = document.getElementById('ext-embed-wrap-' + docId);
+      const banner = document.getElementById('ext-open-banner-' + docId);
+      const titleEl = document.getElementById('ext-open-title-' + docId);
+      const descEl = document.getElementById('ext-open-desc-' + docId);
+      const iconEl = document.getElementById('ext-open-icon-' + docId);
+      const ifr = document.getElementById('ext-iframe-' + docId);
+
+      if (wrap) wrap.classList.add('is-iframe-blocked');
+      if (banner) banner.classList.add('is-blocked');
+      if (iconEl) {
+        iconEl.style.color = 'var(--amber)';
+        iconEl.innerHTML = '<use href="#va-warning"/>';
+      }
+      if (titleEl) {
+        titleEl.textContent = 'Visualização embutida bloqueada pelo navegador ou pela conta Google';
+      }
+      if (descEl) {
+        descEl.innerHTML = 'Seu navegador bloqueou cookies de terceiros ou a planilha exige login Google em janela própria. <strong>Clique em "Abrir planilha em nova aba" ao lado para acessar normalmente.</strong>';
+      }
+      if (hideIframe && ifr) {
+        ifr.style.display = 'none';
+      }
+    }
+
+    function retryExternalIframe(docId, embedUrl) {
+      const wrap = document.getElementById('ext-embed-wrap-' + docId);
+      const banner = document.getElementById('ext-open-banner-' + docId);
+      const ifr = document.getElementById('ext-iframe-' + docId);
+      if (wrap) wrap.classList.remove('is-iframe-blocked');
+      if (banner) banner.classList.remove('is-blocked');
+      if (ifr) {
+        ifr.dataset.loadedOk = '';
+        ifr.style.display = 'block';
+        ifr.src = embedUrl;
+        scheduleExternalIframeWatchdog(docId);
+      }
+    }
     function toDbDoc(doc) {
       const versionsArr = parseDocVersions(doc.versions);
       return {
@@ -4196,6 +4347,9 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       if (view === 'team' && isProjectGuest()) {
         showToast('Acesso restrito aos projetos compartilhados.');
         return;
+      }
+      if (view === 'docs') {
+        activeGlobalDocId = null;
       }
       currentView = view;
       ['tasks', 'projects', 'docs', 'team', 'supabase'].forEach(v => {
@@ -6247,251 +6401,451 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       showToast('Documento Markdown formatado.');
     }
 
-    function renderGlobalWiki() {
-      const filter = document.getElementById('wiki-project-filter')?.value || 'ALL';
-      const visDocs = getVisibleDocsForCurrentUser();
-      const docsList = filter === 'ALL' ? visDocs : visDocs.filter(d => d.projectId === filter);
-      const doc = docsList.find(d => d.id === activeGlobalDocId) || docsList[0] || null;
-      if (doc) activeGlobalDocId = doc.id;
+    let collapsedDocProjectBlocks = new Set();
 
-      const editable = doc ? canEditInProject(doc.projectId) : canEdit();
-      const admin = isAdmin();
-      const visProjects = getEditableProjectsForCurrentUser();
-      let bodyHtml = '';
-      if (doc) {
-        if (!Array.isArray(doc.versions)) doc.versions = parseDocVersions(doc.versions);
-        doc.currentVersion = getDocCurrentVersionNumber(doc);
-        bodyHtml = convertLegacyMarkdownToHtml(doc.content, doc.title);
-        if (bodyHtml !== doc.content) {
-          doc.content = bodyHtml;
-          saveLocalCache();
-          if (sbConnected) {
-            safeDbUpsert('vulp_docs', toDbDoc(doc));
-          }
-        }
+    function toggleDocProjectBlockCollapse(blockKey) {
+      if (collapsedDocProjectBlocks.has(blockKey)) collapsedDocProjectBlocks.delete(blockKey);
+      else collapsedDocProjectBlocks.add(blockKey);
+      renderGlobalWiki();
+    }
+
+    function toggleAllDocProjectBlocks(expand) {
+      if (expand) {
+        collapsedDocProjectBlocks.clear();
+      } else {
+        getVisibleProjectsForCurrentUser().forEach(p => collapsedDocProjectBlocks.add(p.id));
+        collapsedDocProjectBlocks.add('__no_project__');
       }
-      const authorName = doc ? getMember(doc.authorId).name : '';
-      const docVersions = doc ? parseDocVersions(doc.versions) : [];
-      const docVerNum = doc ? getDocCurrentVersionNumber(doc) : 1;
-      const totalVersionsCount = doc ? (docVersions.length + 1) : 1;
-      const isLinkDoc = doc && doc.docType === 'link';
-      const linkInfo = isLinkDoc ? getExternalLinkProviderInfo(doc.externalUrl) : null;
-      const embedUrl = isLinkDoc ? buildEmbeddableUrl(doc.externalUrl) : '';
+      renderGlobalWiki();
+    }
 
-      document.getElementById('global-wiki-container').innerHTML = `
-        <div class="conf-workspace">
-          <aside class="conf-sidebar">
-            <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted);padding:2px 6px 4px">
-              Documentos & Links (${docsList.length})
+    function openDocumentReader(docId) {
+      activeGlobalDocId = docId;
+      renderGlobalWiki();
+    }
+
+    function closeDocumentReader() {
+      activeGlobalDocId = null;
+      renderGlobalWiki();
+    }
+
+    function renderDocSummaryCardHTML(d, admin) {
+      const cleanTitle = d.title.replace(/\.(md|markdown|txt|html)$/i, '');
+      const dVer = getDocCurrentVersionNumber(d);
+      const dIsLink = d.docType === 'link';
+      const dProvider = dIsLink ? getExternalLinkProviderInfo(d.externalUrl) : null;
+      const author = getMember(d.authorId);
+      const commentsCount = (d.comments || []).length;
+      const editable = canEditInProject(d.projectId);
+
+      let previewSnippet = '';
+      if (dIsLink) {
+        previewSnippet = d.content
+          ? escapeHtmlText(d.content)
+          : escapeHtmlText(d.externalUrl || '');
+      } else {
+        const tmp = document.createElement('div');
+        tmp.innerHTML = d.content || '';
+        const plain = (tmp.textContent || tmp.innerText || '').replace(/\s+/g, ' ').trim();
+        previewSnippet = escapeHtmlText(plain.slice(0, 130) + (plain.length > 130 ? '...' : ''));
+      }
+
+      return `
+        <div class="doc-item-card" onclick="openDocumentReader('${d.id}')">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1">
+              <span class="code-badge ${dIsLink ? '' : 'code-badge--subtle'}" style="font-size:10px">${dIsLink ? dProvider.badge : 'PÁGINA'}</span>
+              <div class="t-h3" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtmlText(cleanTitle)}</div>
             </div>
-            ${docsList.length ? docsList.map(d => {
-              const proj = getProject(d.projectId);
-              const cleanTitle = d.title.replace(/\.(md|markdown|txt|html)$/i, '');
-              const dVer = getDocCurrentVersionNumber(d);
-              const dIsLink = d.docType === 'link';
-              const dProvider = dIsLink ? getExternalLinkProviderInfo(d.externalUrl) : null;
-              return `
-                <button class="conf-page-item ${doc && doc.id === d.id ? 'is-active' : ''}" onclick="activeGlobalDocId='${d.id}'; renderGlobalWiki()">
-                  <div style="display:flex;align-items:center;justify-content:space-between;gap:5px;width:100%">
-                    <span style="font-size:12px;line-height:16px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtmlText(cleanTitle)}</span>
-                    <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
-                      ${dIsLink ? `<span class="doc-link-badge">${dProvider.badge}</span>` : ''}
-                      <span class="doc-version-badge">v${dVer}</span>
-                    </div>
-                  </div>
-                  <span class="t-micro">${proj ? proj.code + ' • ' + proj.name : 'Sem projeto'} • ${d.updatedAt}</span>
-                </button>
-              `;
-            }).join('') : `<div class="t-micro" style="padding:10px 6px">Nenhum documento ou planilha encontrado.</div>`}
-          </aside>
+            <span class="doc-version-badge">v${dVer}</span>
+          </div>
 
-          <div class="conf-page-card">
-            ${doc ? `
-              ${isLinkDoc ? `
-                <div class="conf-toolbar" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
-                  <div style="display:flex;align-items:center;gap:6px">
-                    <span class="tag tag--teal" style="font-family:var(--font-mono);font-size:10px">${linkInfo.badge}</span>
-                    <span class="t-micro" style="font-weight:700;color:var(--navy)">${linkInfo.label} vinculado ao projeto</span>
-                  </div>
-                  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-                    <a href="${escapeHtmlText(doc.externalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn--xs btn--primary">${linkInfo.actionLabel}</a>
-                    <button type="button" class="btn btn--xs btn--secondary" onclick="copyExternalDocUrl('${doc.id}')">Copiar link</button>
-                    ${editable ? `<button type="button" class="btn btn--xs btn--teal" onclick="openUpdateLinkVersionModal('${doc.id}')">Atualizar link / v${docVerNum + 1}</button>` : ''}
-                    <button type="button" class="btn btn--xs btn--secondary" onclick="openDocVersionsModal('${doc.id}')">Versões (${totalVersionsCount})</button>
-                    ${admin ? `<button type="button" class="icon-btn icon-btn--danger" onclick="deleteMarkdownDoc('${doc.id}')" title="Excluir documento"><svg class="va-icon" width="13" height="13"><use href="#va-close"/></svg></button>` : ''}
-                  </div>
-                </div>
-              ` : (editable ? `
-                <div class="conf-toolbar" onmousedown="if(event.target.tagName==='BUTTON') event.preventDefault()">
-                  <button type="button" class="conf-tool-btn" onclick="execConfBlock('H1')" title="Título 1">H1</button>
-                  <button type="button" class="conf-tool-btn" onclick="execConfBlock('H2')" title="Título 2">H2</button>
-                  <button type="button" class="conf-tool-btn" onclick="execConfBlock('H3')" title="Título 3">H3</button>
-                  <button type="button" class="conf-tool-btn" onclick="execConfBlock('P')" title="Parágrafo normal">Texto</button>
-                  <span class="conf-tool-sep"></span>
-                  <button type="button" class="conf-tool-btn" onclick="execConfCmd('bold')" title="Negrito"><strong>B</strong></button>
-                  <button type="button" class="conf-tool-btn" onclick="execConfCmd('italic')" title="Itálico"><em>I</em></button>
-                  <button type="button" class="conf-tool-btn" onclick="execConfCmd('underline')" title="Sublinhado"><u>U</u></button>
-                  <button type="button" class="conf-tool-btn" onclick="execConfCmd('strikeThrough')" title="Tachado"><s>S</s></button>
-                  <span class="conf-tool-sep"></span>
-                  <button type="button" class="conf-tool-btn" onclick="execConfCmd('insertUnorderedList')" title="Lista com marcadores">• Lista</button>
-                  <button type="button" class="conf-tool-btn" onclick="execConfCmd('insertOrderedList')" title="Lista numerada">1. Lista</button>
-                  <button type="button" class="conf-tool-btn" onclick="insertConfCallout()" title="Painel de destaque">Destaque</button>
-                  <button type="button" class="conf-tool-btn" onclick="insertConfTable()" title="Inserir tabela 3x3">Tabela</button>
-                  <button type="button" class="conf-tool-btn" onclick="execConfCmd('insertHorizontalRule')" title="Linha divisória">—</button>
-                  <button type="button" class="conf-tool-btn" onclick="insertConfLink()" title="Inserir link">Link</button>
-                  <span class="conf-tool-sep"></span>
-                  <button type="button" class="btn btn--xs btn--soft" onclick="triggerConfImageUpload()" title="Inserir imagem do computador">
-                    + Imagem
-                  </button>
-                  <div style="margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-                    <span class="t-micro" id="conf-save-status">Salvo</span>
-                    <button type="button" class="btn btn--xs btn--teal" onclick="openUploadNewVersionModal('${doc.id}')" title="Importar arquivo atualizado mantendo histórico e comentários">Subir nova versão</button>
-                    <button type="button" class="btn btn--xs btn--secondary" onclick="openDocVersionsModal('${doc.id}')" title="Visualizar e restaurar versões anteriores">Versões (${totalVersionsCount})</button>
-                    <button type="button" class="btn btn--xs btn--secondary" onclick="downloadDocHtml('${doc.id}')">Exportar</button>
-                    ${admin ? `<button type="button" class="icon-btn icon-btn--danger" onclick="deleteMarkdownDoc('${doc.id}')" title="Excluir página"><svg class="va-icon" width="13" height="13"><use href="#va-close"/></svg></button>` : ''}
-                  </div>
-                </div>
+          ${previewSnippet ? `
+            <div class="t-cap" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:17px">
+              ${previewSnippet}
+            </div>
+          ` : `<div class="t-micro" style="font-style:italic">Sem descrição ainda</div>`}
+
+          <div style="display:flex;justify-content:space-between;align-items:center;padding-top:7px;border-top:1px solid #EEF6F8;gap:6px;margin-top:auto" onclick="event.stopPropagation()">
+            <div style="display:flex;align-items:center;gap:6px;min-width:0">
+              <span class="avatar-sm" style="width:20px;height:20px;font-size:8.5px;${getMemberAvatarStyle(author)}">${getInitials(author.name)}</span>
+              <span class="t-micro" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${author.name} • ${d.updatedAt || ''}${commentsCount ? ` • ${commentsCount} coment.` : ''}</span>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:5px;flex-shrink:0">
+              ${dIsLink && d.externalUrl ? `
+                <a href="${escapeHtmlText(d.externalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn--xs btn--primary" title="Abrir link diretamente em nova aba">Abrir ↗</a>
               ` : `
-                <div class="conf-toolbar" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
-                  <span class="tag tag--muted">Somente Visualização (você pode comentar abaixo)</span>
-                  <div style="display:flex;gap:6px;align-items:center">
-                    <button type="button" class="btn btn--xs btn--secondary" onclick="openDocVersionsModal('${doc.id}')">Versões (${totalVersionsCount})</button>
-                    <button type="button" class="btn btn--xs btn--secondary" onclick="downloadDocHtml('${doc.id}')">Exportar página</button>
-                  </div>
-                </div>
-              `)}
-
-              <div class="conf-page-header">
-                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-                  <span class="tag tag--navy" style="font-size:10px">PROJETO</span>
-                  ${editable ? `
-                    <select class="filter-select is-filtered" style="height:28px;font-size:12px" onchange="updateDocProject('${doc.id}', this.value)" title="Projeto ao qual este documento está vinculado">
-                      ${visProjects.map(p => `<option value="${p.id}" ${doc.projectId === p.id ? 'selected' : ''}>${p.code} • ${p.name}</option>`).join('')}
-                    </select>
-                  ` : `<span class="tag tag--mint">${getProject(doc.projectId) ? getProject(doc.projectId).code + ' • ' + getProject(doc.projectId).name : 'Sem projeto'}</span>`}
-                  ${isLinkDoc ? `<span class="tag tag--teal" style="font-family:var(--font-mono);font-size:10px">${linkInfo.badge}</span>` : ''}
-                  <span class="tag tag--lime-pill" style="font-family:var(--font-mono);font-size:11px">v${docVerNum}</span>
-                  <span class="t-micro">Autor: <strong>${authorName}</strong> • Atualizado em ${doc.updatedAt}</span>
-                </div>
-
-                <div style="display:flex;align-items:center;gap:10px">
-                  <div style="flex:1;min-width:0">
-                    ${editable
-                      ? `<input type="text" class="conf-title-input" value="${escapeHtmlText(doc.title.replace(/\.(md|markdown|txt|html)$/i, ''))}" onchange="updateDocTitle('${doc.id}', this.value)" />`
-                      : `<h1 class="t-h1" style="font-size:24px;line-height:32px">${escapeHtmlText(doc.title.replace(/\.(md|markdown|txt|html)$/i, ''))}</h1>`}
-                  </div>
-                  <span class="code-badge" style="font-size:12px;padding:3px 9px">v${docVerNum}</span>
-                </div>
-              </div>
-
-              ${isLinkDoc ? `
-                <div class="external-doc-hero">
-                  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-                    <div style="display:flex;align-items:center;gap:10px">
-                      <span class="code-badge" style="padding:4px 9px;font-size:11px">${linkInfo.badge}</span>
-                      <div>
-                        <div class="t-h3">${linkInfo.label} • Acesso Compartilhado</div>
-                        <div class="t-micro">Clique no botão ao lado para editar ou consultar diretamente no navegador.</div>
-                      </div>
-                    </div>
-                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-                      <button type="button" class="btn btn--sm btn--secondary" onclick="copyExternalDocUrl('${doc.id}')">Copiar link</button>
-                      <a href="${escapeHtmlText(doc.externalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn--sm btn--primary">${linkInfo.actionLabel}</a>
-                    </div>
-                  </div>
-
-                  <div class="external-doc-url-bar">
-                    <span style="font-weight:700;color:var(--muted);flex-shrink:0">URL:</span>
-                    <a href="${escapeHtmlText(doc.externalUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--navy);text-decoration:underline;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1">${escapeHtmlText(doc.externalUrl)}</a>
-                  </div>
-
-                  ${editable ? `
-                    <div class="field" style="margin-top:2px">
-                      <label class="field__label">Contexto / Instruções de preenchimento</label>
-                      <textarea class="field__input" rows="2" placeholder="Descreva o objetivo desta planilha, quais abas preencher ou regras de permissão..." onchange="updateExternalDocNotes('${doc.id}', this.value)">${escapeHtmlText(doc.content || '')}</textarea>
-                    </div>
-                  ` : (doc.content ? `<div style="font-size:13px;line-height:19px;color:var(--navy);background:var(--white);padding:10px 12px;border-radius:8px;border:1px solid var(--line)">${escapeHtmlText(doc.content)}</div>` : '')}
-
-                  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding-top:4px">
-                    <label style="display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--navy);cursor:pointer;user-select:none">
-                      <input type="checkbox" ${doc.embedEnabled !== false ? 'checked' : ''} onchange="toggleExternalDocEmbed('${doc.id}', this.checked)" />
-                      <span>Mostrar pré-visualização embutida abaixo</span>
-                    </label>
-                    <span class="t-micro">Dica: no Google Sheets, use <strong>Compartilhar → Qualquer pessoa com o link</strong> para visualizar aqui dentro.</span>
-                  </div>
-                </div>
-
-                ${doc.embedEnabled !== false && embedUrl ? `
-                  <div class="external-doc-embed-wrap">
-                    <div class="external-doc-embed-bar">
-                      <span><strong>Pré-visualização (${linkInfo.label})</strong> • Se pedir permissão, clique em <em>"${linkInfo.actionLabel}"</em> acima</span>
-                      <a href="${escapeHtmlText(doc.externalUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--teal);font-weight:700;text-decoration:underline;font-size:11px">Tela cheia ↗</a>
-                    </div>
-                    <iframe class="external-doc-iframe" src="${escapeHtmlText(embedUrl)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
-                  </div>
-                ` : ''}
-              ` : `
-                <div id="conf-editor-body"
-                     class="conf-editor-surface"
-                     contenteditable="${editable}"
-                     data-placeholder="Comece a escrever sua página, insira tabelas, destaques ou cole/arraste imagens aqui..."
-                     oninput="onConfluenceBodyInput('${doc.id}')"
-                     onpaste="handleConfluencePaste(event, '${doc.id}')"
-                     ondragover="if(canEdit()) event.preventDefault()"
-                     ondrop="handleConfluenceDropImage(event, '${doc.id}')">${bodyHtml}</div>
+                <button type="button" class="btn btn--xs btn--secondary" onclick="openDocumentReader('${d.id}')">Abrir</button>
               `}
 
-              <div class="conf-comments-section">
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-                  <div style="display:flex;align-items:center;gap:8px">
-                    <svg class="va-icon" width="16" height="16" style="color:var(--navy)"><use href="#va-chat"/></svg>
-                    <h3 class="t-h3">Comentários (${(doc.comments || []).length})</h3>
-                  </div>
-                </div>
-
-                <div style="display:flex;flex-direction:column;gap:8px">
-                  <textarea id="conf-new-comment-input" class="field__input" rows="2" placeholder="Escreva um comentário ou observação sobre este documento..."></textarea>
-                  <div style="display:flex;justify-content:flex-end">
-                    <button type="button" class="btn btn--sm btn--primary" onclick="addDocComment('${doc.id}')">Comentar</button>
-                  </div>
-                </div>
-
-                <div style="display:flex;flex-direction:column;gap:8px">
-                  ${(doc.comments && doc.comments.length) ? doc.comments.map(c => {
-                    const cAuthor = getMember(c.authorId);
-                    const canDeleteComment = isAdmin() || (currentSession && currentSession.userId === c.authorId);
-                    return `
-                      <div class="conf-comment-card">
-                        <div class="conf-comment-header">
-                          <div style="display:flex;align-items:center;gap:8px">
-                            <span class="avatar-sm" style="${getMemberAvatarStyle(cAuthor)}">${getInitials(cAuthor.name)}</span>
-                            <span style="font-weight:700;font-size:12px;color:var(--navy)">${escapeHtmlText(cAuthor.name)}</span>
-                            <span class="t-micro">• ${escapeHtmlText(c.createdAt || '')}</span>
-                          </div>
-                          ${canDeleteComment ? `
-                            <button type="button" class="icon-btn icon-btn--danger" style="width:22px;height:22px" onclick="deleteDocComment('${doc.id}', '${c.id}')" title="Excluir comentário">
-                              <svg class="va-icon" width="12" height="12"><use href="#va-close"/></svg>
-                            </button>
-                          ` : ''}
-                        </div>
-                        <div class="conf-comment-body">${escapeHtmlText(c.text)}</div>
-                      </div>
-                    `;
-                  }).join('') : `<div class="t-micro" style="padding:8px 0">Nenhum comentário ainda. Seja o primeiro a comentar!</div>`}
+              <div class="card-menu-wrap">
+                <button type="button" class="icon-btn" style="width:26px;height:26px;border-color:var(--line);background:var(--white)" title="Mais opções" onclick="toggleCardDropdownMenu('doc-menu-${d.id}', event)">•••</button>
+                <div class="card-menu-dropdown" id="doc-menu-${d.id}">
+                  <button type="button" class="card-menu-item" onclick="openDocumentReader('${d.id}')">${dIsLink ? 'Ver detalhes / prévia' : 'Editar página'}</button>
+                  ${dIsLink ? `<button type="button" class="card-menu-item" onclick="copyExternalDocUrl('${d.id}')">Copiar link</button>` : ''}
+                  ${(dIsLink && editable) ? `<button type="button" class="card-menu-item" onclick="openUpdateLinkVersionModal('${d.id}')">Atualizar link / v${dVer + 1}</button>` : ''}
+                  ${(!dIsLink && editable) ? `<button type="button" class="card-menu-item" onclick="openUploadNewVersionModal('${d.id}')">Subir nova versão</button>` : ''}
+                  <button type="button" class="card-menu-item" onclick="openDocVersionsModal('${d.id}')">Histórico (v${dVer})</button>
+                  ${!dIsLink ? `<button type="button" class="card-menu-item" onclick="downloadDocHtml('${d.id}')">Exportar HTML</button>` : ''}
+                  ${admin ? `
+                    <div class="card-menu-sep"></div>
+                    <button type="button" class="card-menu-item card-menu-item--danger" onclick="deleteMarkdownDoc('${d.id}')">Excluir documento</button>
+                  ` : ''}
                 </div>
               </div>
-            ` : `
-              <div style="text-align:center;padding:64px 24px;display:flex;flex-direction:column;align-items:center;gap:12px">
-                <h3 class="t-h2">Nenhuma página selecionada</h3>
-                <p class="t-cap" style="margin:0;max-width:420px">Crie uma página rica estilo Confluence com textos formatados, tabelas, painéis de destaque e imagens.</p>
-                ${editable ? `<button type="button" class="btn btn--sm btn--primary" onclick="openNewDocModal()">+ Nova página</button>` : ''}
-              </div>
-            `}
+            </div>
           </div>
         </div>
       `;
     }
 
+    function renderGlobalWiki() {
+      const projFilterEl = document.getElementById('wiki-project-filter');
+      const typeFilterEl = document.getElementById('wiki-type-filter');
+      const filterBarEl = document.getElementById('docs-main-filter-bar');
+      const filter = projFilterEl?.value || 'ALL';
+      const typeFilter = typeFilterEl?.value || 'ALL';
+      if (projFilterEl) projFilterEl.classList.toggle('is-filtered', filter !== 'ALL');
+      if (typeFilterEl) typeFilterEl.classList.toggle('is-filtered', typeFilter !== 'ALL');
+
+      const q = (document.getElementById('global-search')?.value || '').toLowerCase().trim();
+      const visDocs = getVisibleDocsForCurrentUser();
+      let docsList = filter === 'ALL' ? visDocs : visDocs.filter(d => d.projectId === filter);
+      if (typeFilter !== 'ALL') {
+        docsList = docsList.filter(d => (d.docType || 'page') === typeFilter);
+      }
+      if (q) {
+        docsList = docsList.filter(d => {
+          const proj = getProject(d.projectId);
+          const hay = `${d.title} ${proj ? proj.code + ' ' + proj.name : ''} ${d.externalUrl || ''}`.toLowerCase();
+          return hay.includes(q);
+        });
+      }
+
+      const doc = activeGlobalDocId ? (visDocs.find(d => d.id === activeGlobalDocId) || null) : null;
+      const admin = isAdmin();
+      const container = document.getElementById('global-wiki-container');
+
+      // MODO 1: VISÃO LIMPA EM ÁRVORE POR PROJETO (IGUAL A PROJETOS E EQUIPE)
+      if (!doc) {
+        if (filterBarEl) filterBarEl.style.display = 'flex';
+        const visibleProjects = getVisibleProjectsForCurrentUser();
+        const targetProjects = filter === 'ALL'
+          ? visibleProjects
+          : visibleProjects.filter(p => p.id === filter);
+
+        if (!docsList.length) {
+          container.innerHTML = `
+            <div style="padding:48px 24px;text-align:center;background:var(--surface-subtle);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;align-items:center;gap:12px">
+              <h3 class="t-h2">Nenhum documento ou planilha encontrado</h3>
+              <p class="t-cap" style="margin:0;max-width:440px">Crie uma página de documentação ou vincule uma planilha do Google Sheets a um projeto.</p>
+              ${canEdit() ? `
+                <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
+                  <button type="button" class="btn btn--sm btn--secondary" onclick="openNewLinkDocModal()">+ Link / Planilha</button>
+                  <button type="button" class="btn btn--sm btn--primary" onclick="openNewDocModal()">+ Nova página</button>
+                </div>
+              ` : ''}
+            </div>
+          `;
+          return;
+        }
+
+        const projectBlocksHtml = targetProjects.map(proj => {
+          const pDocs = docsList.filter(d => d.projectId === proj.id);
+          if (!pDocs.length && (q || typeFilter !== 'ALL')) return '';
+          const pColor = proj.color || '#07384D';
+          const isCollapsed = collapsedDocProjectBlocks.has(proj.id);
+          const editableProj = canEditInProject(proj.id);
+          const pagesCount = pDocs.filter(d => (d.docType || 'page') === 'page').length;
+          const linksCount = pDocs.filter(d => d.docType === 'link').length;
+
+          return `
+            <div class="doc-project-block ${isCollapsed ? 'is-collapsed' : ''}" style="border-left:4px solid ${pColor}">
+              <div class="doc-project-head" onclick="toggleDocProjectBlockCollapse('${proj.id}')">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                  <span class="chevron-icon">▼</span>
+                  <span class="code-badge">${proj.code || 'P-?'}</span>
+                  <span class="t-h2">${escapeHtmlText(proj.name)}</span>
+                  <span class="jira-label jira-label--project">${proj.category}</span>
+                  <span class="t-micro">• ${pDocs.length} item(ns)${pagesCount && linksCount ? ` (${pagesCount} pág. • ${linksCount} link(s))` : ''}</span>
+                </div>
+
+                <div style="display:flex;align-items:center;gap:6px" onclick="event.stopPropagation()">
+                  ${editableProj ? `
+                    <button type="button" class="btn btn--xs btn--secondary" onclick="openNewLinkDocModal('${proj.id}')">+ Link</button>
+                    <button type="button" class="btn btn--xs btn--soft" onclick="openNewDocModal('${proj.id}')">+ Página</button>
+                  ` : ''}
+                </div>
+              </div>
+
+              <div class="doc-project-body">
+                ${pDocs.length
+                  ? pDocs.map(d => renderDocSummaryCardHTML(d, admin)).join('')
+                  : `<div class="t-micro" style="grid-column:1/-1;padding:8px 4px">Nenhum documento vinculado a este projeto ainda.</div>`}
+              </div>
+            </div>
+          `;
+        }).filter(Boolean).join('');
+
+        const orphanDocs = docsList.filter(d => !d.projectId || !visibleProjects.some(p => p.id === d.projectId));
+        const orphanBlockHtml = orphanDocs.length ? (() => {
+          const isCollapsed = collapsedDocProjectBlocks.has('__no_project__');
+          return `
+            <div class="doc-project-block ${isCollapsed ? 'is-collapsed' : ''}">
+              <div class="doc-project-head" onclick="toggleDocProjectBlockCollapse('__no_project__')">
+                <div style="display:flex;align-items:center;gap:8px">
+                  <span class="chevron-icon">▼</span>
+                  <span class="tag tag--muted">GERAL</span>
+                  <span class="t-h3">Outros Documentos</span>
+                  <span class="t-micro">• ${orphanDocs.length} item(ns)</span>
+                </div>
+                <span class="t-micro">${isCollapsed ? 'Expandir' : 'Recolher'}</span>
+              </div>
+              <div class="doc-project-body">
+                ${orphanDocs.map(d => renderDocSummaryCardHTML(d, admin)).join('')}
+              </div>
+            </div>
+          `;
+        })() : '';
+
+        container.innerHTML = `<div class="docs-tree-container">${projectBlocksHtml}${orphanBlockHtml}</div>`;
+        return;
+      }
+
+      // MODO 2: LEITOR / EDITOR FOCADO DO DOCUMENTO SELECIONADO (COM BOTÃO VOLTAR)
+      if (filterBarEl) filterBarEl.style.display = 'none';
+      const editable = canEditInProject(doc.projectId);
+      const visProjects = getEditableProjectsForCurrentUser();
+      let bodyHtml = '';
+      if (!Array.isArray(doc.versions)) doc.versions = parseDocVersions(doc.versions);
+      doc.currentVersion = getDocCurrentVersionNumber(doc);
+      bodyHtml = convertLegacyMarkdownToHtml(doc.content, doc.title);
+      if (bodyHtml !== doc.content) {
+        doc.content = bodyHtml;
+        saveLocalCache();
+        if (sbConnected) {
+          safeDbUpsert('vulp_docs', toDbDoc(doc));
+        }
+      }
+      const authorName = getMember(doc.authorId).name;
+      const docVersions = parseDocVersions(doc.versions);
+      const docVerNum = getDocCurrentVersionNumber(doc);
+      const totalVersionsCount = docVersions.length + 1;
+      const isLinkDoc = doc.docType === 'link';
+      const linkInfo = isLinkDoc ? getExternalLinkProviderInfo(doc.externalUrl) : null;
+      const embedUrl = isLinkDoc ? buildEmbeddableUrl(doc.externalUrl) : '';
+
+      container.innerHTML = `
+        <div class="conf-workspace">
+          <div class="conf-page-card">
+            <div class="doc-reader-topbar">
+              <button type="button" class="btn btn--sm btn--secondary" onclick="closeDocumentReader()">
+                <svg class="va-icon" width="14" height="14"><use href="#va-arrow_back"/></svg>
+                <span>Todos os documentos</span>
+              </button>
+
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                ${!isLinkDoc && editable ? `<span class="t-micro" id="conf-save-status" style="margin-right:4px">Salvo</span>` : ''}
+                ${isLinkDoc ? `
+                  <a href="${escapeHtmlText(doc.externalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn--xs btn--primary">${linkInfo.actionLabel}</a>
+                  <button type="button" class="btn btn--xs btn--secondary" onclick="copyExternalDocUrl('${doc.id}')">Copiar link</button>
+                  ${editable ? `<button type="button" class="btn btn--xs btn--teal" onclick="openUpdateLinkVersionModal('${doc.id}')">Atualizar link / v${docVerNum + 1}</button>` : ''}
+                ` : `
+                  ${editable ? `<button type="button" class="btn btn--xs btn--teal" onclick="openUploadNewVersionModal('${doc.id}')" title="Importar arquivo atualizado mantendo histórico e comentários">Subir nova versão</button>` : ''}
+                  <button type="button" class="btn btn--xs btn--secondary" onclick="downloadDocHtml('${doc.id}')">Exportar</button>
+                `}
+                <button type="button" class="btn btn--xs btn--secondary" onclick="openDocVersionsModal('${doc.id}')">Versões (${totalVersionsCount})</button>
+                ${admin ? `<button type="button" class="icon-btn icon-btn--danger" onclick="deleteMarkdownDoc('${doc.id}')" title="Excluir documento"><svg class="va-icon" width="13" height="13"><use href="#va-close"/></svg></button>` : ''}
+              </div>
+            </div>
+
+            ${!isLinkDoc && editable ? `
+              <div class="conf-toolbar" onmousedown="if(event.target.tagName==='BUTTON') event.preventDefault()">
+                <button type="button" class="conf-tool-btn" onclick="execConfBlock('H1')" title="Título 1">H1</button>
+                <button type="button" class="conf-tool-btn" onclick="execConfBlock('H2')" title="Título 2">H2</button>
+                <button type="button" class="conf-tool-btn" onclick="execConfBlock('H3')" title="Título 3">H3</button>
+                <button type="button" class="conf-tool-btn" onclick="execConfBlock('P')" title="Parágrafo normal">Texto</button>
+                <span class="conf-tool-sep"></span>
+                <button type="button" class="conf-tool-btn" onclick="execConfCmd('bold')" title="Negrito"><strong>B</strong></button>
+                <button type="button" class="conf-tool-btn" onclick="execConfCmd('italic')" title="Itálico"><em>I</em></button>
+                <button type="button" class="conf-tool-btn" onclick="execConfCmd('underline')" title="Sublinhado"><u>U</u></button>
+                <button type="button" class="conf-tool-btn" onclick="execConfCmd('strikeThrough')" title="Tachado"><s>S</s></button>
+                <span class="conf-tool-sep"></span>
+                <button type="button" class="conf-tool-btn" onclick="execConfCmd('insertUnorderedList')" title="Lista com marcadores">• Lista</button>
+                <button type="button" class="conf-tool-btn" onclick="execConfCmd('insertOrderedList')" title="Lista numerada">1. Lista</button>
+                <button type="button" class="conf-tool-btn" onclick="insertConfCallout()" title="Painel de destaque">Destaque</button>
+                <button type="button" class="conf-tool-btn" onclick="insertConfTable()" title="Inserir tabela 3x3">Tabela</button>
+                <button type="button" class="conf-tool-btn" onclick="execConfCmd('insertHorizontalRule')" title="Linha divisória">—</button>
+                <button type="button" class="conf-tool-btn" onclick="insertConfLink()" title="Inserir link">Link</button>
+                <span class="conf-tool-sep"></span>
+                <button type="button" class="btn btn--xs btn--soft" onclick="triggerConfImageUpload()" title="Inserir imagem do computador">+ Imagem</button>
+              </div>
+            ` : ''}
+
+            <div class="conf-page-header">
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                <span class="tag tag--navy" style="font-size:10px">PROJETO</span>
+                ${editable ? `
+                  <select class="filter-select is-filtered" style="height:28px;font-size:12px" onchange="updateDocProject('${doc.id}', this.value)" title="Projeto ao qual este documento está vinculado">
+                    ${visProjects.map(p => `<option value="${p.id}" ${doc.projectId === p.id ? 'selected' : ''}>${p.code} • ${p.name}</option>`).join('')}
+                  </select>
+                ` : `<span class="tag tag--mint">${getProject(doc.projectId) ? getProject(doc.projectId).code + ' • ' + getProject(doc.projectId).name : 'Sem projeto'}</span>`}
+                ${isLinkDoc ? `<span class="tag tag--teal" style="font-family:var(--font-mono);font-size:10px">${linkInfo.badge}</span>` : ''}
+                <span class="tag tag--lime-pill" style="font-family:var(--font-mono);font-size:11px">v${docVerNum}</span>
+                <span class="t-micro">Autor: <strong>${authorName}</strong> • Atualizado em ${doc.updatedAt}</span>
+              </div>
+
+              <div style="display:flex;align-items:center;gap:10px">
+                <div style="flex:1;min-width:0">
+                  ${editable
+                    ? `<input type="text" class="conf-title-input" value="${escapeHtmlText(doc.title.replace(/\.(md|markdown|txt|html)$/i, ''))}" onchange="updateDocTitle('${doc.id}', this.value)" />`
+                    : `<h1 class="t-h1" style="font-size:24px;line-height:32px">${escapeHtmlText(doc.title.replace(/\.(md|markdown|txt|html)$/i, ''))}</h1>`}
+                </div>
+                <span class="code-badge" style="font-size:12px;padding:3px 9px">v${docVerNum}</span>
+              </div>
+            </div>
+
+            ${isLinkDoc ? `
+              <div class="external-doc-hero">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+                  <div style="display:flex;align-items:center;gap:10px">
+                    <span class="code-badge" style="padding:4px 9px;font-size:11px">${linkInfo.badge}</span>
+                    <div>
+                      <div class="t-h3">${linkInfo.label} • Acesso Compartilhado</div>
+                      <div class="t-micro">Abra diretamente em uma nova aba para editar ou visualizar com a sua conta Google.</div>
+                    </div>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                    <button type="button" class="btn btn--sm btn--secondary" onclick="copyExternalDocUrl('${doc.id}')">Copiar link</button>
+                  </div>
+                </div>
+
+                <div class="external-doc-url-bar">
+                  <span style="font-weight:700;color:var(--muted);flex-shrink:0">URL:</span>
+                  <a href="${escapeHtmlText(doc.externalUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--navy);text-decoration:underline;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1">${escapeHtmlText(doc.externalUrl)}</a>
+                </div>
+
+                ${editable ? `
+                  <div class="field" style="margin-top:2px">
+                    <label class="field__label">Contexto / Instruções de preenchimento</label>
+                    <textarea class="field__input" rows="2" placeholder="Descreva o objetivo desta planilha, quais abas preencher ou regras de permissão..." onchange="updateExternalDocNotes('${doc.id}', this.value)">${escapeHtmlText(doc.content || '')}</textarea>
+                  </div>
+                ` : (doc.content ? `<div style="font-size:13px;line-height:19px;color:var(--navy);background:var(--white);padding:10px 12px;border-radius:8px;border:1px solid var(--line)">${escapeHtmlText(doc.content)}</div>` : '')}
+
+                <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding-top:4px">
+                  <label style="display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--navy);cursor:pointer;user-select:none">
+                    <input type="checkbox" ${doc.embedEnabled !== false ? 'checked' : ''} onchange="toggleExternalDocEmbed('${doc.id}', this.checked)" />
+                    <span>Mostrar pré-visualização embutida abaixo</span>
+                  </label>
+                  <span class="t-micro">No Google Sheets, recomenda-se <strong>Compartilhar → Qualquer pessoa com o link</strong>.</span>
+                </div>
+              </div>
+
+              <div class="external-doc-open-banner" id="ext-open-banner-${doc.id}">
+                <div style="display:flex;align-items:flex-start;gap:10px;flex:1;min-width:240px">
+                  <svg class="va-icon" width="20" height="20" style="color:var(--navy);margin-top:1px" id="ext-open-icon-${doc.id}"><use href="#va-info"/></svg>
+                  <div>
+                    <div class="t-h3" id="ext-open-title-${doc.id}">A pré-visualização abaixo não carregou ou pediu permissão?</div>
+                    <div class="t-cap" style="margin-top:2px;color:var(--navy)" id="ext-open-desc-${doc.id}">
+                      Navegadores sem cookies de terceiros liberados ou com outra conta Google ativa podem bloquear a visualização embutida — isso não é um erro do sistema.
+                    </div>
+                  </div>
+                </div>
+                <a href="${escapeHtmlText(doc.externalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn--lg btn--primary" style="flex-shrink:0">
+                  <span>Abrir planilha em nova aba</span>
+                  <svg class="va-icon" width="16" height="16"><use href="#va-arrow_forward"/></svg>
+                </a>
+              </div>
+
+              ${doc.embedEnabled !== false && embedUrl ? `
+                <div class="external-doc-embed-wrap" id="ext-embed-wrap-${doc.id}">
+                  <div class="external-doc-embed-bar">
+                    <span><strong>Pré-visualização embutida (${linkInfo.label})</strong></span>
+                    <div style="display:flex;align-items:center;gap:12px">
+                      <button type="button" onclick="markExternalIframeBlocked('${doc.id}', true)" style="background:none;border:none;color:var(--lime);font-size:11px;font-weight:700;cursor:pointer;text-decoration:underline;padding:0">Não abriu aqui?</button>
+                      <a href="${escapeHtmlText(doc.externalUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--teal);font-weight:700;text-decoration:underline;font-size:11px">Abrir em nova aba ↗</a>
+                    </div>
+                  </div>
+                  <div class="external-doc-iframe-stage">
+                    <div class="external-doc-fallback-overlay" id="ext-fallback-box-${doc.id}">
+                      <span class="tag tag--amber">VISUALIZAÇÃO EMBUTIDA BLOQUEADA PELO NAVEGADOR OU PERMISSÃO GOOGLE</span>
+                      <div class="t-h2">Este navegador bloqueou o carregamento interno da planilha</div>
+                      <p class="t-cap" style="max-width:520px;margin:0;color:var(--navy)">
+                        Isso acontece quando cookies de terceiros estão bloqueados ou quando a conta Google logada no navegador ainda não tem acesso ao arquivo. Use o botão abaixo para abrir normalmente em uma nova aba:
+                      </p>
+                      <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:4px">
+                        <a href="${escapeHtmlText(doc.externalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn--lg btn--primary">Abrir planilha em nova aba ↗</a>
+                        <button type="button" class="btn btn--lg btn--secondary" onclick="retryExternalIframe('${doc.id}', '${escapeHtmlText(embedUrl)}')">Tentar carregar aqui novamente</button>
+                      </div>
+                    </div>
+                    <iframe id="ext-iframe-${doc.id}"
+                            class="external-doc-iframe"
+                            src="${escapeHtmlText(embedUrl)}"
+                            loading="eager"
+                            referrerpolicy="no-referrer-when-downgrade"
+                            onload="onExternalIframeLoad('${doc.id}')"
+                            onerror="markExternalIframeBlocked('${doc.id}', true)"></iframe>
+                  </div>
+                </div>
+              ` : ''}
+            ` : `
+              <div id="conf-editor-body"
+                   class="conf-editor-surface"
+                   contenteditable="${editable}"
+                   data-placeholder="Comece a escrever sua página, insira tabelas, destaques ou cole/arraste imagens aqui..."
+                   oninput="onConfluenceBodyInput('${doc.id}')"
+                   onpaste="handleConfluencePaste(event, '${doc.id}')"
+                   ondragover="if(canEdit()) event.preventDefault()"
+                   ondrop="handleConfluenceDropImage(event, '${doc.id}')">${bodyHtml}</div>
+            `}
+
+            <div class="conf-comments-section">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                <div style="display:flex;align-items:center;gap:8px">
+                  <svg class="va-icon" width="16" height="16" style="color:var(--navy)"><use href="#va-chat"/></svg>
+                  <h3 class="t-h3">Comentários (${(doc.comments || []).length})</h3>
+                </div>
+              </div>
+
+              <div style="display:flex;flex-direction:column;gap:8px">
+                <textarea id="conf-new-comment-input" class="field__input" rows="2" placeholder="Escreva um comentário ou observação sobre este documento..."></textarea>
+                <div style="display:flex;justify-content:flex-end">
+                  <button type="button" class="btn btn--sm btn--primary" onclick="addDocComment('${doc.id}')">Comentar</button>
+                </div>
+              </div>
+
+              <div style="display:flex;flex-direction:column;gap:8px">
+                ${(doc.comments && doc.comments.length) ? doc.comments.map(c => {
+                  const cAuthor = getMember(c.authorId);
+                  const canDeleteComment = isAdmin() || (currentSession && currentSession.userId === c.authorId);
+                  return `
+                    <div class="conf-comment-card">
+                      <div class="conf-comment-header">
+                        <div style="display:flex;align-items:center;gap:8px">
+                          <span class="avatar-sm" style="${getMemberAvatarStyle(cAuthor)}">${getInitials(cAuthor.name)}</span>
+                          <span style="font-weight:700;font-size:12px;color:var(--navy)">${escapeHtmlText(cAuthor.name)}</span>
+                          <span class="t-micro">• ${escapeHtmlText(c.createdAt || '')}</span>
+                        </div>
+                        ${canDeleteComment ? `
+                          <button type="button" class="icon-btn icon-btn--danger" style="width:22px;height:22px" onclick="deleteDocComment('${doc.id}', '${c.id}')" title="Excluir comentário">
+                            <svg class="va-icon" width="12" height="12"><use href="#va-close"/></svg>
+                          </button>
+                        ` : ''}
+                      </div>
+                      <div class="conf-comment-body">${escapeHtmlText(c.text)}</div>
+                    </div>
+                  `;
+                }).join('') : `<div class="t-micro" style="padding:8px 0">Nenhum comentário ainda. Seja o primeiro a comentar!</div>`}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      if (isLinkDoc && doc && doc.embedEnabled !== false && embedUrl) {
+        scheduleExternalIframeWatchdog(doc.id);
+      }
+    }
     function execConfCmd(cmd, value = null) {
       if (!guardEditorAction()) return;
       const editor = document.getElementById('conf-editor-body');
