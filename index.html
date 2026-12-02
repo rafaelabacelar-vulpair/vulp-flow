@@ -1286,6 +1286,61 @@
       overflow: visible;
       box-shadow: var(--shadow-xs);
     }
+    /* Clean UI Upgrade — Espaçamento, Hierarquia e Menos Ruído Visual */
+    .topbar-new-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .kanban-col {
+      background: #F4F9FB;
+      border: 1px solid #E1EFF3;
+      border-radius: var(--radius-lg);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 540px;
+      min-width: 0;
+    }
+    .task-card {
+      background: var(--white);
+      border: 1px solid #E1EFF3;
+      border-radius: var(--radius-md);
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      cursor: pointer;
+      min-width: 0;
+      overflow: hidden;
+      box-shadow: 0 1px 3px rgba(7, 56, 77, 0.04);
+      transition: border-color .15s, box-shadow .15s, transform .12s;
+    }
+    .task-card:hover {
+      border-color: var(--navy);
+      box-shadow: 0 4px 12px rgba(7, 56, 77, 0.08);
+      transform: translateY(-1px);
+    }
+    .filter-clear-btn {
+      font-family: var(--font-main);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      background: transparent;
+      border: none;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .filter-clear-btn:hover {
+      background: var(--mint-page);
+      color: var(--navy);
+    }
     .doc-project-head {
       background: var(--surface-subtle);
       padding: 11px 16px;
@@ -1925,7 +1980,7 @@
         <span class="tag tag--lime-pill" id="context-alert-badge" style="font-size:10px">ESCOPO</span>
       </div>
 
-      <!-- TOPBAR ENXUTA -->
+      <!-- TOPBAR ENXUTA E PADRONIZADA -->
       <header class="topbar">
         <div class="topbar-left">
           <h1 class="t-h1" id="topbar-title">Tarefas</h1>
@@ -1933,12 +1988,21 @@
         </div>
 
         <div class="topbar-right">
-          <input type="search" id="global-search" class="field__input" style="height:32px;width:230px" placeholder="Buscar por título ou ID..." oninput="refreshCurrentView()" />
-          <div class="editor-only" style="display:flex;gap:8px">
-            <button class="btn btn--sm btn--secondary non-guest-only" onclick="openStatusesModal()">Fases do Kanban</button>
-            <button class="btn btn--sm btn--secondary non-guest-only" onclick="openProjectModal()">+ Projeto</button>
-            <button class="btn btn--sm btn--secondary" onclick="openEpicModal()">+ Épico</button>
-            <button class="btn btn--sm btn--primary" onclick="openTaskModal(null)">+ Nova tarefa</button>
+          <input type="search" id="global-search" class="field__input" style="height:32px;width:220px" placeholder="Buscar por título ou ID..." oninput="refreshCurrentView()" />
+          <div class="editor-only topbar-new-wrap">
+            <button type="button" class="btn btn--sm btn--primary" onclick="openTaskModal(null)">+ Nova tarefa</button>
+            <div class="card-menu-wrap">
+              <button type="button" class="btn btn--sm btn--secondary" onclick="toggleCardDropdownMenu('topbar-create-menu', event)" title="Mais opções de criação e configuração">+ Criar / Configurar ▾</button>
+              <div class="card-menu-dropdown" id="topbar-create-menu" style="min-width:195px">
+                <button type="button" class="card-menu-item" onclick="openEpicModal()">+ Novo épico</button>
+                <button type="button" class="card-menu-item non-guest-only" onclick="openProjectModal()">+ Novo projeto</button>
+                <button type="button" class="card-menu-item" onclick="openNewDocModal()">+ Nova página (Doc)</button>
+                <button type="button" class="card-menu-item" onclick="openNewLinkDocModal()">+ Link / Planilha</button>
+                <div class="card-menu-sep non-guest-only"></div>
+                <button type="button" class="card-menu-item non-guest-only" onclick="openStatusesModal()">Configurar fases do Kanban</button>
+                <button type="button" class="card-menu-item non-guest-only" onclick="openCategoriesModal()">Configurar áreas / frentes</button>
+              </div>
+            </div>
           </div>
         </div>
       </header>
@@ -1960,7 +2024,7 @@
                 <option value="NO_DATE">Sem prazo</option>
               </select>
               <select id="filter-project" class="filter-select" onchange="onFilterProjectChange()">
-                <option value="ALL">Projeto / Rotina: Todos</option>
+                <option value="ALL">Projeto: Todos</option>
               </select>
               <select id="filter-epic" class="filter-select" onchange="renderTasks()">
                 <option value="ALL">Épico: Todos</option>
@@ -1973,10 +2037,11 @@
               </select>
               <select id="filter-recurrence" class="filter-select" onchange="renderTasks()">
                 <option value="ALL">Frequência: Todas</option>
-                <option value="ONCE">Pontuais (1 dia)</option>
-                <option value="RECURRING">Recorrentes (todas)</option>
+                <option value="ONCE">Pontuais</option>
+                <option value="RECURRING">Recorrentes</option>
                 <option value="INFINITE">Recorrentes sem fim</option>
               </select>
+              <button type="button" class="filter-clear-btn" id="btn-clear-task-filters" style="display:none" onclick="resetTaskFilters()">Limpar filtros ×</button>
             </div>
 
             <div class="segmented-group">
@@ -2001,13 +2066,12 @@
                 <option value="Concluído">Concluído</option>
               </select>
               <select id="cascade-project-filter" class="filter-select" onchange="renderCascadeView()">
-                <option value="ALL">Todos os projetos visíveis</option>
+                <option value="ALL">Projeto: Todos</option>
               </select>
-              <button class="btn btn--xs btn--ghost" onclick="toggleAllCascade(true)">Expandir tudo</button>
-              <button class="btn btn--xs btn--ghost" onclick="toggleAllCascade(false)">Recolher tudo</button>
             </div>
-            <div class="editor-only non-guest-only" style="display:flex;gap:8px">
-              <button type="button" class="btn btn--sm btn--secondary" onclick="openCategoriesModal()">Áreas / Frentes</button>
+            <div style="display:flex;gap:6px;align-items:center">
+              <button type="button" class="btn btn--xs btn--ghost" onclick="toggleAllCascade(true)">Expandir tudo</button>
+              <button type="button" class="btn btn--xs btn--ghost" onclick="toggleAllCascade(false)">Recolher tudo</button>
             </div>
           </div>
 
@@ -2052,8 +2116,7 @@
               <button type="button" class="btn btn--xs btn--ghost" onclick="toggleAllOrgBlocks(false)">Recolher tudo</button>
             </div>
             <div class="admin-only" style="display:flex;gap:8px;align-items:center">
-              <button type="button" class="btn btn--xs btn--secondary" onclick="openCategoriesModal()">Áreas</button>
-              <button type="button" class="btn btn--xs btn--secondary" onclick="openShareAccessModal()">Links de acesso</button>
+              <button type="button" class="btn btn--sm btn--secondary" onclick="openCategoriesModal()">Áreas</button>
               <button type="button" class="btn btn--sm btn--primary" id="btn-toggle-new-member" onclick="toggleNewMemberPanel()">+ Novo usuário</button>
             </div>
           </div>
@@ -4732,9 +4795,26 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       });
     }
 
+    function resetTaskFilters() {
+      ['filter-date', 'filter-project', 'filter-epic', 'filter-area', 'filter-assignee', 'filter-recurrence'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = 'ALL';
+      });
+      const gs = document.getElementById('global-search');
+      if (gs) gs.value = '';
+      updateTaskEpicFilterOptions();
+      renderTasks();
+    }
+
     function renderTasks() {
       const container = document.getElementById('tasks-container');
       const tasks = getFilteredTasks();
+      const anyFilterActive = ['filter-date', 'filter-project', 'filter-epic', 'filter-area', 'filter-assignee', 'filter-recurrence'].some(id => {
+        const el = document.getElementById(id);
+        return el && el.value !== 'ALL';
+      });
+      const clearBtn = document.getElementById('btn-clear-task-filters');
+      if (clearBtn) clearBtn.style.display = anyFilterActive ? 'inline-flex' : 'none';
 
       if (taskDisplayMode === 'list') {
         container.innerHTML = renderTasksTableHTML(tasks);
@@ -5051,13 +5131,17 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
 
                     <div style="display:flex;align-items:center;gap:6px" onclick="event.stopPropagation()">
                       ${editableProj ? `
-                        <button class="btn btn--xs btn--ghost" onclick="openEpicModal('${epic.id}')">Editar</button>
                         <button class="btn btn--xs btn--secondary" onclick="openTaskModal(null, '${proj.id}', '${epic.id}')">+ Tarefa</button>
-                      ` : ''}
-                      ${admin ? `
-                        <button class="icon-btn icon-btn--danger" onclick="deleteEpicById('${epic.id}', false)" title="Excluir épico">
-                          <svg class="va-icon" width="13" height="13"><use href="#va-close"/></svg>
-                        </button>
+                        <div class="card-menu-wrap">
+                          <button type="button" class="icon-btn" style="width:26px;height:26px" title="Mais opções do épico" onclick="toggleCardDropdownMenu('epic-menu-${epic.id}', event)">•••</button>
+                          <div class="card-menu-dropdown" id="epic-menu-${epic.id}">
+                            <button type="button" class="card-menu-item" onclick="openEpicModal('${epic.id}')">Editar épico</button>
+                            ${admin ? `
+                              <div class="card-menu-sep"></div>
+                              <button type="button" class="card-menu-item card-menu-item--danger" onclick="deleteEpicById('${epic.id}', false)">Excluir épico</button>
+                            ` : ''}
+                          </div>
+                        </div>
                       ` : ''}
                     </div>
                   </div>
@@ -5147,7 +5231,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
                 <span class="tag ${ph.badgeClass}">${ph.label.toUpperCase()}</span>
                 <span class="t-micro phase-title-text" style="font-weight:700;color:var(--navy)">${phaseProjects.length}</span>
               </div>
-              <span class="t-micro">${isPhaseCollapsed ? 'Mostrar' : 'Ocultar'}</span>
+              
             </div>
 
             <div class="project-phase-group__body">
@@ -8037,7 +8121,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
                 <span class="t-h2">${areaName}</span>
                 <span class="t-micro">• ${managers.length} gestor(es) • ${members.length} liderado(s)</span>
               </div>
-              <span class="t-micro">${isAreaCollapsed ? 'Expandir' : 'Recolher'}</span>
+              
             </div>
             <div class="org-area-body">
               ${managers.length ? managers.map(mgr => {
@@ -8084,7 +8168,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
               <span class="t-h3">Administração Geral do Vulp Flow</span>
               <span class="t-micro">• ${admins.length} usuário(s)</span>
             </div>
-            <span class="t-micro">${isAdminsCollapsed ? 'Expandir' : 'Recolher'}</span>
+            
           </div>
           <div class="org-area-body">
             <div class="cards-grid">
@@ -8104,7 +8188,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
                 <span class="t-h3">Compartilhamento por Projeto ou Leitura Geral</span>
                 <span class="t-micro">• ${projectGuests.length + generalViewers.length} usuário(s)</span>
               </div>
-              <span class="t-micro">${isGuestsCollapsed ? 'Expandir' : 'Recolher'}</span>
+              
             </div>
             <div class="org-area-body">
               <div class="cards-grid">
@@ -8125,7 +8209,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
                   <span class="t-h3">Usuários Desativados (sem acesso ao sistema)</span>
                   <span class="t-micro">• ${deactivatedUsers.length} usuário(s)</span>
                 </div>
-                <span class="t-micro">${isDeactCollapsed ? 'Expandir' : 'Recolher'}</span>
+                
               </div>
               <div class="org-area-body">
                 <div class="cards-grid">
