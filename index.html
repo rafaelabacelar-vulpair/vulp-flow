@@ -690,16 +690,19 @@
       background: var(--teal);
       color: var(--navy);
     }
-    .external-doc-hero {
-      margin: 22px 36px 8px;
-      background: var(--mint-page);
-      border: 1.5px solid var(--navy);
+    .external-doc-strip {
+      margin: 18px 36px 0;
+      background: var(--surface-subtle);
+      border: 1px solid var(--line);
       border-radius: var(--radius-lg);
-      padding: 18px 20px;
+      padding: 14px 18px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
-      box-shadow: var(--shadow-xs);
+      gap: 10px;
+    }
+    .external-doc-strip.is-blocked {
+      background: var(--amber-bg);
+      border-color: var(--amber);
     }
     .external-doc-url-bar {
       display: flex;
@@ -708,42 +711,26 @@
       background: var(--white);
       border: 1px solid var(--line);
       border-radius: var(--radius-md);
-      padding: 6px 10px;
+      padding: 5px 10px;
       font-family: var(--font-mono);
-      font-size: 11.5px;
+      font-size: 11px;
       color: var(--navy);
       overflow: hidden;
     }
-    .external-doc-open-banner {
-      margin: 14px 36px 0;
-      background: var(--white);
-      border: 1.5px solid var(--teal);
-      border-radius: var(--radius-lg);
-      padding: 14px 18px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      flex-wrap: wrap;
-      box-shadow: var(--shadow-xs);
-    }
-    .external-doc-open-banner.is-blocked {
-      background: var(--amber-bg);
-      border-color: var(--amber);
-    }
     .external-doc-embed-wrap {
-      margin: 12px 36px 24px;
+      margin: 14px 36px 28px;
       border: 1px solid var(--line);
       border-radius: var(--radius-lg);
       overflow: hidden;
-      background: var(--surface-subtle);
+      background: var(--white);
       display: flex;
       flex-direction: column;
       position: relative;
     }
     .external-doc-embed-bar {
-      background: var(--navy);
-      color: var(--white);
+      background: var(--surface-subtle);
+      color: var(--navy);
+      border-bottom: 1px solid var(--line);
       padding: 8px 14px;
       display: flex;
       align-items: center;
@@ -3319,21 +3306,12 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       const wrap = document.getElementById('ext-embed-wrap-' + docId);
       const banner = document.getElementById('ext-open-banner-' + docId);
       const titleEl = document.getElementById('ext-open-title-' + docId);
-      const descEl = document.getElementById('ext-open-desc-' + docId);
-      const iconEl = document.getElementById('ext-open-icon-' + docId);
       const ifr = document.getElementById('ext-iframe-' + docId);
 
       if (wrap) wrap.classList.add('is-iframe-blocked');
       if (banner) banner.classList.add('is-blocked');
-      if (iconEl) {
-        iconEl.style.color = 'var(--amber)';
-        iconEl.innerHTML = '<use href="#va-warning"/>';
-      }
       if (titleEl) {
-        titleEl.textContent = 'Visualização embutida bloqueada pelo navegador ou pela conta Google';
-      }
-      if (descEl) {
-        descEl.innerHTML = 'Seu navegador bloqueou cookies de terceiros ou a planilha exige login Google em janela própria. <strong>Clique em "Abrir planilha em nova aba" ao lado para acessar normalmente.</strong>';
+        titleEl.textContent = 'Visualização interna bloqueada pelo navegador — use "Abrir planilha em nova aba" ao lado';
       }
       if (hideIframe && ifr) {
         ifr.style.display = 'none';
@@ -6476,10 +6454,25 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
     function getBestPortugueseVoice() {
       if (!('speechSynthesis' in window)) return null;
       const voices = window.speechSynthesis.getVoices() || [];
-      return voices.find(v => v.lang && v.lang.toLowerCase() === 'pt-br' && (v.name.includes('Google') || v.name.includes('Microsoft') || v.name.includes('Natural') || v.name.includes('Luciana') || v.name.includes('Francisca')))
-        || voices.find(v => v.lang && v.lang.toLowerCase().startsWith('pt-br'))
-        || voices.find(v => v.lang && v.lang.toLowerCase().startsWith('pt'))
-        || null;
+      const isPtBr = v => v.lang && v.lang.toLowerCase().replace('_', '-').startsWith('pt-br');
+      const isPt = v => v.lang && v.lang.toLowerCase().startsWith('pt');
+      const femaleKeywords = ['francisca', 'thalita', 'raquel', 'fernanda', 'luciana', 'maria', 'helena', 'camila', 'vitoria', 'vitória', 'leila', 'leticia', 'letícia', 'yara', 'female', 'feminina', 'mulher', 'google português do brasil', 'natural'];
+      const maleKeywords = ['antonio', 'antônio', 'daniel', 'fabio', 'fábio', 'humberto', 'julio', 'júlio', 'nicolau', 'valerio', 'valério', 'male', 'masculina'];
+
+      const ptBrVoices = voices.filter(isPtBr);
+      const explicitFemalePtBr = ptBrVoices.find(v => {
+        const n = (v.name || '').toLowerCase();
+        return femaleKeywords.some(k => n.includes(k)) && !maleKeywords.some(k => n.includes(k));
+      });
+      if (explicitFemalePtBr) return explicitFemalePtBr;
+
+      const nonMalePtBr = ptBrVoices.find(v => {
+        const n = (v.name || '').toLowerCase();
+        return !maleKeywords.some(k => n.includes(k));
+      });
+      if (nonMalePtBr) return nonMalePtBr;
+
+      return ptBrVoices[0] || voices.find(isPt) || null;
     }
 
     if ('speechSynthesis' in window) {
@@ -6592,6 +6585,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       const utter = new SpeechSynthesisUtterance(text);
       utter.lang = 'pt-BR';
       utter.rate = ttsState.rate || 1.0;
+      utter.pitch = 1.06;
       const voice = getBestPortugueseVoice();
       if (voice) utter.voice = voice;
 
@@ -6707,52 +6701,48 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
 
       let previewSnippet = '';
       if (dIsLink) {
-        previewSnippet = d.content
-          ? escapeHtmlText(d.content)
-          : escapeHtmlText(d.externalUrl || '');
+        previewSnippet = d.content ? escapeHtmlText(d.content) : '';
       } else {
         const tmp = document.createElement('div');
         tmp.innerHTML = d.content || '';
         const plain = (tmp.textContent || tmp.innerText || '').replace(/\s+/g, ' ').trim();
-        previewSnippet = escapeHtmlText(plain.slice(0, 130) + (plain.length > 130 ? '...' : ''));
+        previewSnippet = escapeHtmlText(plain.slice(0, 110) + (plain.length > 110 ? '...' : ''));
       }
 
       return `
         <div class="doc-item-card" onclick="openDocumentReader('${d.id}')">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
             <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1">
               <span class="code-badge ${dIsLink ? '' : 'code-badge--subtle'}" style="font-size:10px">${dIsLink ? dProvider.badge : 'PÁGINA'}</span>
               <div class="t-h3" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtmlText(cleanTitle)}</div>
             </div>
-            <span class="doc-version-badge">v${dVer}</span>
+            <span class="t-micro" style="font-family:var(--font-mono);flex-shrink:0">v${dVer}</span>
           </div>
 
           ${previewSnippet ? `
             <div class="t-cap" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:17px">
               ${previewSnippet}
             </div>
-          ` : `<div class="t-micro" style="font-style:italic">Sem descrição ainda</div>`}
+          ` : ''}
 
-          <div style="display:flex;justify-content:space-between;align-items:center;padding-top:7px;border-top:1px solid #EEF6F8;gap:6px;margin-top:auto" onclick="event.stopPropagation()">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px solid #F0F7F9;gap:6px;margin-top:auto" onclick="event.stopPropagation()">
             <div style="display:flex;align-items:center;gap:6px;min-width:0">
               <span class="avatar-sm" style="width:20px;height:20px;font-size:8.5px;${getMemberAvatarStyle(author)}">${getInitials(author.name)}</span>
               <span class="t-micro" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${author.name} • ${d.updatedAt || ''}${commentsCount ? ` • ${commentsCount} coment.` : ''}</span>
             </div>
 
-            <div style="display:flex;align-items:center;gap:5px;flex-shrink:0">
+            <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
               ${!dIsLink ? `
-                <button type="button" class="btn btn--xs btn--soft" onclick="openAndPlayDocument('${d.id}')" title="Abrir e ouvir documento em voz alta">▶ Ouvir</button>
+                <button type="button" class="btn btn--xs btn--ghost" onclick="openAndPlayDocument('${d.id}')" title="Ouvir documento em voz alta">▶ Ouvir</button>
               ` : ''}
               ${dIsLink && d.externalUrl ? `
-                <a href="${escapeHtmlText(d.externalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn--xs btn--primary" title="Abrir link diretamente em nova aba">Abrir ↗</a>
-              ` : `
-                <button type="button" class="btn btn--xs btn--secondary" onclick="openDocumentReader('${d.id}')">Abrir</button>
-              `}
+                <a href="${escapeHtmlText(d.externalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn--xs btn--soft" title="Abrir planilha em nova aba">Abrir ↗</a>
+              ` : ''}
 
               <div class="card-menu-wrap">
-                <button type="button" class="icon-btn" style="width:26px;height:26px;border-color:var(--line);background:var(--white)" title="Mais opções" onclick="toggleCardDropdownMenu('doc-menu-${d.id}', event)">•••</button>
+                <button type="button" class="icon-btn" style="width:26px;height:26px" title="Mais opções" onclick="toggleCardDropdownMenu('doc-menu-${d.id}', event)">•••</button>
                 <div class="card-menu-dropdown" id="doc-menu-${d.id}">
-                  <button type="button" class="card-menu-item" onclick="openDocumentReader('${d.id}')">${dIsLink ? 'Ver detalhes / prévia' : 'Editar página'}</button>
+                  <button type="button" class="card-menu-item" onclick="openDocumentReader('${d.id}')">${dIsLink ? 'Abrir detalhes e prévia' : 'Abrir / editar página'}</button>
                   ${dIsLink ? `<button type="button" class="card-menu-item" onclick="copyExternalDocUrl('${d.id}')">Copiar link</button>` : ''}
                   ${(dIsLink && editable) ? `<button type="button" class="card-menu-item" onclick="openUpdateLinkVersionModal('${d.id}')">Atualizar link / v${dVer + 1}</button>` : ''}
                   ${(!dIsLink && editable) ? `<button type="button" class="card-menu-item" onclick="openUploadNewVersionModal('${d.id}')">Subir nova versão</button>` : ''}
@@ -6760,7 +6750,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
                   ${!dIsLink ? `<button type="button" class="card-menu-item" onclick="downloadDocHtml('${d.id}')">Exportar HTML</button>` : ''}
                   ${admin ? `
                     <div class="card-menu-sep"></div>
-                    <button type="button" class="card-menu-item card-menu-item--danger" onclick="deleteMarkdownDoc('${d.id}')">Excluir documento</button>
+                    <button type="button" class="card-menu-item card-menu-item--danger" onclick="deleteMarkdownDoc('${d.id}')">Excluir</button>
                   ` : ''}
                 </div>
               </div>
@@ -6797,7 +6787,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       const admin = isAdmin();
       const container = document.getElementById('global-wiki-container');
 
-      // MODO 1: VISÃO LIMPA EM ÁRVORE POR PROJETO (IGUAL A PROJETOS E EQUIPE)
+      // MODO 1: VISÃO LIMPA AGRUPADA POR PROJETO (IGUAL A PROJETOS E EQUIPE)
       if (!doc) {
         if (filterBarEl) filterBarEl.style.display = 'flex';
         const visibleProjects = getVisibleProjectsForCurrentUser();
@@ -6809,7 +6799,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
           container.innerHTML = `
             <div style="padding:48px 24px;text-align:center;background:var(--surface-subtle);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;align-items:center;gap:12px">
               <h3 class="t-h2">Nenhum documento ou planilha encontrado</h3>
-              <p class="t-cap" style="margin:0;max-width:440px">Crie uma página de documentação ou vincule uma planilha do Google Sheets a um projeto.</p>
+              <p class="t-cap" style="margin:0;max-width:420px">Crie uma página de documentação ou vincule uma planilha do Google Sheets a um projeto.</p>
               ${canEdit() ? `
                 <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
                   <button type="button" class="btn btn--sm btn--secondary" onclick="openNewLinkDocModal()">+ Link / Planilha</button>
@@ -6827,8 +6817,6 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
           const pColor = proj.color || '#07384D';
           const isCollapsed = collapsedDocProjectBlocks.has(proj.id);
           const editableProj = canEditInProject(proj.id);
-          const pagesCount = pDocs.filter(d => (d.docType || 'page') === 'page').length;
-          const linksCount = pDocs.filter(d => d.docType === 'link').length;
 
           return `
             <div class="doc-project-block ${isCollapsed ? 'is-collapsed' : ''}" style="border-left:4px solid ${pColor}">
@@ -6838,12 +6826,12 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
                   <span class="code-badge">${proj.code || 'P-?'}</span>
                   <span class="t-h2">${escapeHtmlText(proj.name)}</span>
                   <span class="jira-label jira-label--project">${proj.category}</span>
-                  <span class="t-micro">• ${pDocs.length} item(ns)${pagesCount && linksCount ? ` (${pagesCount} pág. • ${linksCount} link(s))` : ''}</span>
+                  <span class="t-micro">• ${pDocs.length} item(ns)</span>
                 </div>
 
                 <div style="display:flex;align-items:center;gap:6px" onclick="event.stopPropagation()">
                   ${editableProj ? `
-                    <button type="button" class="btn btn--xs btn--secondary" onclick="openNewLinkDocModal('${proj.id}')">+ Link</button>
+                    <button type="button" class="btn btn--xs btn--ghost" onclick="openNewLinkDocModal('${proj.id}')">+ Link</button>
                     <button type="button" class="btn btn--xs btn--soft" onclick="openNewDocModal('${proj.id}')">+ Página</button>
                   ` : ''}
                 </div>
@@ -6852,7 +6840,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
               <div class="doc-project-body">
                 ${pDocs.length
                   ? pDocs.map(d => renderDocSummaryCardHTML(d, admin)).join('')
-                  : `<div class="t-micro" style="grid-column:1/-1;padding:8px 4px">Nenhum documento vinculado a este projeto ainda.</div>`}
+                  : `<div class="t-micro" style="grid-column:1/-1;padding:6px 4px">Nenhum documento vinculado a este projeto ainda.</div>`}
               </div>
             </div>
           `;
@@ -6870,7 +6858,6 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
                   <span class="t-h3">Outros Documentos</span>
                   <span class="t-micro">• ${orphanDocs.length} item(ns)</span>
                 </div>
-                <span class="t-micro">${isCollapsed ? 'Expandir' : 'Recolher'}</span>
               </div>
               <div class="doc-project-body">
                 ${orphanDocs.map(d => renderDocSummaryCardHTML(d, admin)).join('')}
@@ -6883,7 +6870,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
         return;
       }
 
-      // MODO 2: LEITOR / EDITOR FOCADO DO DOCUMENTO SELECIONADO (COM BOTÃO VOLTAR)
+      // MODO 2: LEITOR / EDITOR LIMPO E MINIMALISTA
       if (filterBarEl) filterBarEl.style.display = 'none';
       const editable = canEditInProject(doc.projectId);
       const visProjects = getEditableProjectsForCurrentUser();
@@ -6913,15 +6900,15 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
               <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
                 <button type="button" class="btn btn--sm btn--secondary" onclick="closeDocumentReader()">
                   <svg class="va-icon" width="14" height="14"><use href="#va-arrow_back"/></svg>
-                  <span>Todos os documentos</span>
+                  <span>Documentos</span>
                 </button>
 
                 <div class="tts-player-bar" id="tts-player-bar">
-                  <span class="tts-status-label" id="tts-status-label">Ouvir documento</span>
+                  <span class="tts-status-label" id="tts-status-label">Leitura em voz alta</span>
                   <button type="button" class="btn btn--xs btn--primary" id="tts-play-pause-btn" onclick="toggleDocSpeech('${doc.id}')">▶ Ouvir</button>
                   <button type="button" class="btn btn--xs btn--secondary" id="tts-prev-btn" onclick="stepDocSpeech(-1)" style="display:none" title="Bloco anterior">⏮</button>
                   <button type="button" class="btn btn--xs btn--secondary" id="tts-next-btn" onclick="stepDocSpeech(1)" style="display:none" title="Próximo bloco">⏭</button>
-                  <button type="button" class="btn btn--xs btn--danger-soft" id="tts-stop-btn" onclick="stopDocSpeech()" style="display:none" title="Parar leitura">■ Parar</button>
+                  <button type="button" class="btn btn--xs btn--danger-soft" id="tts-stop-btn" onclick="stopDocSpeech()" style="display:none" title="Parar leitura">■</button>
                   <select id="tts-rate-select" class="tts-speed-select" onchange="changeDocSpeechRate(this.value)" title="Velocidade da voz">
                     <option value="0.9">0.9x</option>
                     <option value="1" selected>1.0x</option>
@@ -6932,18 +6919,26 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
                 </div>
               </div>
 
-              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-                ${!isLinkDoc && editable ? `<span class="t-micro" id="conf-save-status" style="margin-right:4px">Salvo</span>` : ''}
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                ${!isLinkDoc && editable ? `<span class="t-micro" id="conf-save-status">Salvo</span>` : ''}
                 ${isLinkDoc ? `
-                  <a href="${escapeHtmlText(doc.externalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn--xs btn--primary">${linkInfo.actionLabel}</a>
-                  <button type="button" class="btn btn--xs btn--secondary" onclick="copyExternalDocUrl('${doc.id}')">Copiar link</button>
-                  ${editable ? `<button type="button" class="btn btn--xs btn--teal" onclick="openUpdateLinkVersionModal('${doc.id}')">Atualizar link / v${docVerNum + 1}</button>` : ''}
-                ` : `
-                  ${editable ? `<button type="button" class="btn btn--xs btn--teal" onclick="openUploadNewVersionModal('${doc.id}')" title="Importar arquivo atualizado mantendo histórico e comentários">Subir nova versão</button>` : ''}
-                  <button type="button" class="btn btn--xs btn--secondary" onclick="downloadDocHtml('${doc.id}')">Exportar</button>
-                `}
-                <button type="button" class="btn btn--xs btn--secondary" onclick="openDocVersionsModal('${doc.id}')">Versões (${totalVersionsCount})</button>
-                ${admin ? `<button type="button" class="icon-btn icon-btn--danger" onclick="deleteMarkdownDoc('${doc.id}')" title="Excluir documento"><svg class="va-icon" width="13" height="13"><use href="#va-close"/></svg></button>` : ''}
+                  <a href="${escapeHtmlText(doc.externalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn--sm btn--primary">${linkInfo.actionLabel}</a>
+                ` : ''}
+
+                <div class="card-menu-wrap">
+                  <button type="button" class="btn btn--sm btn--secondary" onclick="toggleCardDropdownMenu('reader-doc-actions-${doc.id}', event)">Opções •••</button>
+                  <div class="card-menu-dropdown" id="reader-doc-actions-${doc.id}">
+                    ${isLinkDoc ? `<button type="button" class="card-menu-item" onclick="copyExternalDocUrl('${doc.id}')">Copiar link</button>` : ''}
+                    ${(isLinkDoc && editable) ? `<button type="button" class="card-menu-item" onclick="openUpdateLinkVersionModal('${doc.id}')">Atualizar link / v${docVerNum + 1}</button>` : ''}
+                    ${(!isLinkDoc && editable) ? `<button type="button" class="card-menu-item" onclick="openUploadNewVersionModal('${doc.id}')">Subir nova versão</button>` : ''}
+                    <button type="button" class="card-menu-item" onclick="openDocVersionsModal('${doc.id}')">Histórico (${totalVersionsCount} ${totalVersionsCount === 1 ? 'versão' : 'versões'})</button>
+                    ${!isLinkDoc ? `<button type="button" class="card-menu-item" onclick="downloadDocHtml('${doc.id}')">Exportar HTML</button>` : ''}
+                    ${admin ? `
+                      <div class="card-menu-sep"></div>
+                      <button type="button" class="card-menu-item card-menu-item--danger" onclick="deleteMarkdownDoc('${doc.id}')">Excluir documento</button>
+                    ` : ''}
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -6971,40 +6966,34 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
             ` : ''}
 
             <div class="conf-page-header">
-              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-                <span class="tag tag--navy" style="font-size:10px">PROJETO</span>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
                 ${editable ? `
-                  <select class="filter-select is-filtered" style="height:28px;font-size:12px" onchange="updateDocProject('${doc.id}', this.value)" title="Projeto ao qual este documento está vinculado">
+                  <select class="filter-select" style="height:26px;font-size:11.5px" onchange="updateDocProject('${doc.id}', this.value)" title="Projeto vinculado">
                     ${visProjects.map(p => `<option value="${p.id}" ${doc.projectId === p.id ? 'selected' : ''}>${p.code} • ${p.name}</option>`).join('')}
                   </select>
-                ` : `<span class="tag tag--mint">${getProject(doc.projectId) ? getProject(doc.projectId).code + ' • ' + getProject(doc.projectId).name : 'Sem projeto'}</span>`}
-                ${isLinkDoc ? `<span class="tag tag--teal" style="font-family:var(--font-mono);font-size:10px">${linkInfo.badge}</span>` : ''}
-                <span class="tag tag--lime-pill" style="font-family:var(--font-mono);font-size:11px">v${docVerNum}</span>
-                <span class="t-micro">Autor: <strong>${authorName}</strong> • Atualizado em ${doc.updatedAt}</span>
+                ` : `<span class="jira-label jira-label--project">${getProject(doc.projectId) ? getProject(doc.projectId).code + ' • ' + getProject(doc.projectId).name : 'Sem projeto'}</span>`}
+                ${isLinkDoc ? `<span class="code-badge" style="font-size:10px">${linkInfo.badge}</span>` : ''}
+                <span class="doc-version-badge">v${docVerNum}</span>
+                <span class="t-micro">Por <strong>${authorName}</strong> • ${doc.updatedAt}</span>
               </div>
 
-              <div style="display:flex;align-items:center;gap:10px">
-                <div style="flex:1;min-width:0">
-                  ${editable
-                    ? `<input type="text" class="conf-title-input" value="${escapeHtmlText(doc.title.replace(/\.(md|markdown|txt|html)$/i, ''))}" onchange="updateDocTitle('${doc.id}', this.value)" />`
-                    : `<h1 class="t-h1" style="font-size:24px;line-height:32px">${escapeHtmlText(doc.title.replace(/\.(md|markdown|txt|html)$/i, ''))}</h1>`}
-                </div>
-                <span class="code-badge" style="font-size:12px;padding:3px 9px">v${docVerNum}</span>
+              <div style="min-width:0">
+                ${editable
+                  ? `<input type="text" class="conf-title-input" value="${escapeHtmlText(doc.title.replace(/\.(md|markdown|txt|html)$/i, ''))}" onchange="updateDocTitle('${doc.id}', this.value)" />`
+                  : `<h1 class="t-h1" style="font-size:24px;line-height:32px">${escapeHtmlText(doc.title.replace(/\.(md|markdown|txt|html)$/i, ''))}</h1>`}
               </div>
             </div>
 
             ${isLinkDoc ? `
-              <div class="external-doc-hero">
+              <div class="external-doc-strip" id="ext-open-banner-${doc.id}">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-                  <div style="display:flex;align-items:center;gap:10px">
-                    <span class="code-badge" style="padding:4px 9px;font-size:11px">${linkInfo.badge}</span>
-                    <div>
-                      <div class="t-h3">${linkInfo.label} • Acesso Compartilhado</div>
-                      <div class="t-micro">Abra diretamente em uma nova aba para editar ou visualizar com a sua conta Google.</div>
-                    </div>
+                  <div style="min-width:220px;flex:1">
+                    <div class="t-h3" id="ext-open-title-${doc.id}">${linkInfo.label} • Acesso Compartilhado</div>
+                    <div class="t-micro" style="margin-top:2px">Se o navegador bloquear o quadro abaixo por cookies ou conta Google, abra diretamente em nova aba.</div>
                   </div>
                   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
                     <button type="button" class="btn btn--sm btn--secondary" onclick="copyExternalDocUrl('${doc.id}')">Copiar link</button>
+                    <a href="${escapeHtmlText(doc.externalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn--sm btn--primary">Abrir planilha em nova aba ↗</a>
                   </div>
                 </div>
 
@@ -7014,56 +7003,37 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
                 </div>
 
                 ${editable ? `
-                  <div class="field" style="margin-top:2px">
-                    <label class="field__label">Contexto / Instruções de preenchimento</label>
-                    <textarea class="field__input" rows="2" placeholder="Descreva o objetivo desta planilha, quais abas preencher ou regras de permissão..." onchange="updateExternalDocNotes('${doc.id}', this.value)">${escapeHtmlText(doc.content || '')}</textarea>
-                  </div>
-                ` : (doc.content ? `<div style="font-size:13px;line-height:19px;color:var(--navy);background:var(--white);padding:10px 12px;border-radius:8px;border:1px solid var(--line)">${escapeHtmlText(doc.content)}</div>` : '')}
+                  <textarea class="field__input" rows="2" placeholder="Observações ou instruções sobre esta planilha (opcional)..." onchange="updateExternalDocNotes('${doc.id}', this.value)">${escapeHtmlText(doc.content || '')}</textarea>
+                ` : (doc.content ? `<div style="font-size:13px;line-height:19px;color:var(--navy);background:var(--white);padding:8px 12px;border-radius:8px;border:1px solid var(--line)">${escapeHtmlText(doc.content)}</div>` : '')}
 
-                <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding-top:4px">
-                  <label style="display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--navy);cursor:pointer;user-select:none">
+                <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+                  <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);cursor:pointer;user-select:none">
                     <input type="checkbox" ${doc.embedEnabled !== false ? 'checked' : ''} onchange="toggleExternalDocEmbed('${doc.id}', this.checked)" />
-                    <span>Mostrar pré-visualização embutida abaixo</span>
+                    <span>Exibir pré-visualização embutida</span>
                   </label>
-                  <span class="t-micro">No Google Sheets, recomenda-se <strong>Compartilhar → Qualquer pessoa com o link</strong>.</span>
+                  <span class="t-micro">Dica Google Sheets: <strong>Compartilhar → Qualquer pessoa com o link</strong></span>
                 </div>
-              </div>
-
-              <div class="external-doc-open-banner" id="ext-open-banner-${doc.id}">
-                <div style="display:flex;align-items:flex-start;gap:10px;flex:1;min-width:240px">
-                  <svg class="va-icon" width="20" height="20" style="color:var(--navy);margin-top:1px" id="ext-open-icon-${doc.id}"><use href="#va-info"/></svg>
-                  <div>
-                    <div class="t-h3" id="ext-open-title-${doc.id}">A pré-visualização abaixo não carregou ou pediu permissão?</div>
-                    <div class="t-cap" style="margin-top:2px;color:var(--navy)" id="ext-open-desc-${doc.id}">
-                      Navegadores sem cookies de terceiros liberados ou com outra conta Google ativa podem bloquear a visualização embutida — isso não é um erro do sistema.
-                    </div>
-                  </div>
-                </div>
-                <a href="${escapeHtmlText(doc.externalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn--lg btn--primary" style="flex-shrink:0">
-                  <span>Abrir planilha em nova aba</span>
-                  <svg class="va-icon" width="16" height="16"><use href="#va-arrow_forward"/></svg>
-                </a>
               </div>
 
               ${doc.embedEnabled !== false && embedUrl ? `
                 <div class="external-doc-embed-wrap" id="ext-embed-wrap-${doc.id}">
                   <div class="external-doc-embed-bar">
-                    <span><strong>Pré-visualização embutida (${linkInfo.label})</strong></span>
+                    <span>Pré-visualização (${linkInfo.label})</span>
                     <div style="display:flex;align-items:center;gap:12px">
-                      <button type="button" onclick="markExternalIframeBlocked('${doc.id}', true)" style="background:none;border:none;color:var(--lime);font-size:11px;font-weight:700;cursor:pointer;text-decoration:underline;padding:0">Não abriu aqui?</button>
-                      <a href="${escapeHtmlText(doc.externalUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--teal);font-weight:700;text-decoration:underline;font-size:11px">Abrir em nova aba ↗</a>
+                      <button type="button" onclick="markExternalIframeBlocked('${doc.id}', true)" style="background:none;border:none;color:var(--muted);font-size:11px;font-weight:700;cursor:pointer;text-decoration:underline;padding:0">Não carregou?</button>
+                      <a href="${escapeHtmlText(doc.externalUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--navy);font-weight:700;text-decoration:underline;font-size:11px">Tela cheia ↗</a>
                     </div>
                   </div>
                   <div class="external-doc-iframe-stage">
                     <div class="external-doc-fallback-overlay" id="ext-fallback-box-${doc.id}">
-                      <span class="tag tag--amber">VISUALIZAÇÃO EMBUTIDA BLOQUEADA PELO NAVEGADOR OU PERMISSÃO GOOGLE</span>
-                      <div class="t-h2">Este navegador bloqueou o carregamento interno da planilha</div>
-                      <p class="t-cap" style="max-width:520px;margin:0;color:var(--navy)">
-                        Isso acontece quando cookies de terceiros estão bloqueados ou quando a conta Google logada no navegador ainda não tem acesso ao arquivo. Use o botão abaixo para abrir normalmente em uma nova aba:
+                      <span class="tag tag--amber">BLOQUEADO PELO NAVEGADOR OU CONTA GOOGLE</span>
+                      <div class="t-h2">Este navegador bloqueou o carregamento embutido</div>
+                      <p class="t-cap" style="max-width:480px;margin:0;color:var(--navy)">
+                        Cookies de terceiros bloqueados ou outra conta Google ativa impedem a exibição interna. Use o botão abaixo para abrir normalmente:
                       </p>
                       <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:4px">
-                        <a href="${escapeHtmlText(doc.externalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn--lg btn--primary">Abrir planilha em nova aba ↗</a>
-                        <button type="button" class="btn btn--lg btn--secondary" onclick="retryExternalIframe('${doc.id}', '${escapeHtmlText(embedUrl)}')">Tentar carregar aqui novamente</button>
+                        <a href="${escapeHtmlText(doc.externalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn--primary">Abrir planilha em nova aba ↗</a>
+                        <button type="button" class="btn btn--secondary" onclick="retryExternalIframe('${doc.id}', '${escapeHtmlText(embedUrl)}')">Tentar novamente</button>
                       </div>
                     </div>
                     <iframe id="ext-iframe-${doc.id}"
@@ -7088,43 +7058,41 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
             `}
 
             <div class="conf-comments-section">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-                <div style="display:flex;align-items:center;gap:8px">
-                  <svg class="va-icon" width="16" height="16" style="color:var(--navy)"><use href="#va-chat"/></svg>
-                  <h3 class="t-h3">Comentários (${(doc.comments || []).length})</h3>
-                </div>
+              <div style="display:flex;align-items:center;gap:8px">
+                <svg class="va-icon" width="15" height="15" style="color:var(--navy)"><use href="#va-chat"/></svg>
+                <h3 class="t-h3">Comentários (${(doc.comments || []).length})</h3>
               </div>
 
-              <div style="display:flex;flex-direction:column;gap:8px">
-                <textarea id="conf-new-comment-input" class="field__input" rows="2" placeholder="Escreva um comentário ou observação sobre este documento..."></textarea>
-                <div style="display:flex;justify-content:flex-end">
-                  <button type="button" class="btn btn--sm btn--primary" onclick="addDocComment('${doc.id}')">Comentar</button>
-                </div>
+              <div style="display:flex;gap:8px;align-items:flex-end">
+                <textarea id="conf-new-comment-input" class="field__input" rows="2" placeholder="Escreva um comentário..." style="flex:1"></textarea>
+                <button type="button" class="btn btn--sm btn--primary" onclick="addDocComment('${doc.id}')">Comentar</button>
               </div>
 
-              <div style="display:flex;flex-direction:column;gap:8px">
-                ${(doc.comments && doc.comments.length) ? doc.comments.map(c => {
-                  const cAuthor = getMember(c.authorId);
-                  const canDeleteComment = isAdmin() || (currentSession && currentSession.userId === c.authorId);
-                  return `
-                    <div class="conf-comment-card">
-                      <div class="conf-comment-header">
-                        <div style="display:flex;align-items:center;gap:8px">
-                          <span class="avatar-sm" style="${getMemberAvatarStyle(cAuthor)}">${getInitials(cAuthor.name)}</span>
-                          <span style="font-weight:700;font-size:12px;color:var(--navy)">${escapeHtmlText(cAuthor.name)}</span>
-                          <span class="t-micro">• ${escapeHtmlText(c.createdAt || '')}</span>
+              ${(doc.comments && doc.comments.length) ? `
+                <div style="display:flex;flex-direction:column;gap:8px">
+                  ${doc.comments.map(c => {
+                    const cAuthor = getMember(c.authorId);
+                    const canDeleteComment = isAdmin() || (currentSession && currentSession.userId === c.authorId);
+                    return `
+                      <div class="conf-comment-card">
+                        <div class="conf-comment-header">
+                          <div style="display:flex;align-items:center;gap:8px">
+                            <span class="avatar-sm" style="${getMemberAvatarStyle(cAuthor)}">${getInitials(cAuthor.name)}</span>
+                            <span style="font-weight:700;font-size:12px;color:var(--navy)">${escapeHtmlText(cAuthor.name)}</span>
+                            <span class="t-micro">• ${escapeHtmlText(c.createdAt || '')}</span>
+                          </div>
+                          ${canDeleteComment ? `
+                            <button type="button" class="icon-btn icon-btn--danger" style="width:22px;height:22px" onclick="deleteDocComment('${doc.id}', '${c.id}')" title="Excluir comentário">
+                              <svg class="va-icon" width="12" height="12"><use href="#va-close"/></svg>
+                            </button>
+                          ` : ''}
                         </div>
-                        ${canDeleteComment ? `
-                          <button type="button" class="icon-btn icon-btn--danger" style="width:22px;height:22px" onclick="deleteDocComment('${doc.id}', '${c.id}')" title="Excluir comentário">
-                            <svg class="va-icon" width="12" height="12"><use href="#va-close"/></svg>
-                          </button>
-                        ` : ''}
+                        <div class="conf-comment-body">${escapeHtmlText(c.text)}</div>
                       </div>
-                      <div class="conf-comment-body">${escapeHtmlText(c.text)}</div>
-                    </div>
-                  `;
-                }).join('') : `<div class="t-micro" style="padding:8px 0">Nenhum comentário ainda. Seja o primeiro a comentar!</div>`}
-              </div>
+                    `;
+                  }).join('')}
+                </div>
+              ` : ''}
             </div>
           </div>
         </div>
