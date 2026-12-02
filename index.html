@@ -2663,17 +2663,21 @@
           <select id="project-category" class="field__input"></select>
         </div>
       </div>
+      <div class="field">
+        <label class="field__label">Status</label>
+        <select id="project-status" class="field__input">
+          <option value="Planejamento">Planejamento</option>
+          <option value="Em andamento">Em andamento</option>
+          <option value="Concluído">Concluído</option>
+        </select>
+      </div>
       <div class="modal-grid-2">
         <div class="field">
-          <label class="field__label">Status</label>
-          <select id="project-status" class="field__input">
-            <option value="Planejamento">Planejamento</option>
-            <option value="Em andamento">Em andamento</option>
-            <option value="Concluído">Concluído</option>
-          </select>
+          <label class="field__label">Data de início (opcional)</label>
+          <input type="date" id="project-start-date" class="field__input" />
         </div>
         <div class="field">
-          <label class="field__label">Previsão</label>
+          <label class="field__label">Previsão (entrega)</label>
           <input type="date" id="project-deadline" class="field__input" />
         </div>
       </div>
@@ -2739,10 +2743,14 @@
         <label class="field__label">Nome do épico</label>
         <input type="text" id="epic-title" class="field__input" placeholder="" />
       </div>
+      <div class="field">
+        <label class="field__label">Responsável</label>
+        <select id="epic-owner" class="field__input"></select>
+      </div>
       <div class="modal-grid-2">
         <div class="field">
-          <label class="field__label">Responsável</label>
-          <select id="epic-owner" class="field__input"></select>
+          <label class="field__label">Data de início (opcional)</label>
+          <input type="date" id="epic-start-date" class="field__input" />
         </div>
         <div class="field">
           <label class="field__label">Prazo alvo</label>
@@ -3166,12 +3174,14 @@ create table if not exists public.vulp_projects (
   category text not null default 'Engenharia e Automação',
   status text not null default 'Em andamento',
   color text not null default '#07384D',
+  start_date text,
   deadline text,
   description text,
   created_at timestamptz not null default now()
 );
 alter table public.vulp_projects add column if not exists code text;
 alter table public.vulp_projects add column if not exists color text not null default '#07384D';
+alter table public.vulp_projects add column if not exists start_date text;
 
 create table if not exists public.vulp_epics (
   id text primary key,
@@ -3181,11 +3191,13 @@ create table if not exists public.vulp_epics (
   owner_id text references public.vulp_team(id) on delete set null,
   status text not null default 'Em andamento',
   color text not null default '#5ADCE8',
+  start_date text,
   deadline text,
   description text,
   created_at timestamptz not null default now()
 );
 alter table public.vulp_epics add column if not exists code text;
+alter table public.vulp_epics add column if not exists start_date text;
 
 create table if not exists public.vulp_tasks (
   id text primary key,
@@ -4341,14 +4353,24 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
           accessPin: (r.access_pin && r.access_pin.trim()) ? r.access_pin : 'vulp2026'
         };
       });
-      state.projects = projRows.map(r => ({
-        id: r.id, code: r.code || '', name: r.name, ownerId: r.owner_id, category: r.category,
-        status: r.status, color: r.color || '#07384D', deadline: r.deadline || '', description: r.description || ''
-      }));
-      state.epics = epicRows.map(r => ({
-        id: r.id, code: r.code || '', projectId: r.project_id, title: r.title, ownerId: r.owner_id,
-        status: r.status, color: r.color || '#5ADCE8', deadline: r.deadline || '', description: r.description || ''
-      }));
+      state.projects = projRows.map(r => {
+        const localP = state.projects.find(x => x.id === r.id);
+        return {
+          id: r.id, code: r.code || '', name: r.name, ownerId: r.owner_id, category: r.category,
+          status: r.status, color: r.color || '#07384D',
+          startDate: r.start_date !== undefined ? (r.start_date || '') : (localP?.startDate || ''),
+          deadline: r.deadline || '', description: r.description || ''
+        };
+      });
+      state.epics = epicRows.map(r => {
+        const localE = state.epics.find(x => x.id === r.id);
+        return {
+          id: r.id, code: r.code || '', projectId: r.project_id, title: r.title, ownerId: r.owner_id,
+          status: r.status, color: r.color || '#5ADCE8',
+          startDate: r.start_date !== undefined ? (r.start_date || '') : (localE?.startDate || ''),
+          deadline: r.deadline || '', description: r.description || ''
+        };
+      });
       state.tasks = taskRows.map(r => {
         const localT = state.tasks.find(x => x.id === r.id);
         return {
@@ -4531,10 +4553,10 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
           await safeDbUpsert('vulp_statuses', { id: s.id, label: s.label, color: s.color, position: s.position });
         }
         for (const p of state.projects) {
-          await safeDbUpsert('vulp_projects', { id: p.id, code: p.code, name: p.name, owner_id: p.ownerId || null, category: p.category, status: p.status, color: p.color || '#07384D', deadline: p.deadline || null, description: p.description || '' });
+          await safeDbUpsert('vulp_projects', { id: p.id, code: p.code, name: p.name, owner_id: p.ownerId || null, category: p.category, status: p.status, color: p.color || '#07384D', start_date: p.startDate || null, deadline: p.deadline || null, description: p.description || '' });
         }
         for (const e of state.epics) {
-          await safeDbUpsert('vulp_epics', { id: e.id, code: e.code, project_id: e.projectId, title: e.title, owner_id: e.ownerId || null, status: e.status, color: e.color || '#5ADCE8', deadline: e.deadline || null, description: e.description || '' });
+          await safeDbUpsert('vulp_epics', { id: e.id, code: e.code, project_id: e.projectId, title: e.title, owner_id: e.ownerId || null, status: e.status, color: e.color || '#5ADCE8', start_date: e.startDate || null, deadline: e.deadline || null, description: e.description || '' });
         }
         for (const t of state.tasks) {
           await safeDbUpsert('vulp_tasks', toDbTask(t));
@@ -5310,7 +5332,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       await safeDbUpsert('vulp_projects', {
         id: proj.id, code: proj.code, name: proj.name, owner_id: proj.ownerId || null,
         category: proj.category, status: proj.status, color: proj.color || '#07384D',
-        deadline: proj.deadline || null, description: proj.description || ''
+        start_date: proj.startDate || null, deadline: proj.deadline || null, description: proj.description || ''
       });
       showToast(`Projeto ${proj.code} marcado como "${newStatus}".`);
       refreshCurrentView();
@@ -5516,20 +5538,53 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
     }
 
-    function computeItemTimelineDates(item, childDates, fallbackEnd) {
+    function getTaskRegistrationDate(task) {
+      if (!task) return null;
+      const fromCreated = parseIsoDateLocal(task.createdAt || task.created_at);
+      if (fromCreated) return fromCreated;
+      const m = String(task.id || '').match(/^t_(\d{10,13})$/);
+      if (m) {
+        const d = new Date(Number(m[1]));
+        if (!isNaN(d.getTime())) {
+          d.setHours(12, 0, 0, 0);
+          return d;
+        }
+      }
+      return null;
+    }
+
+    function getFirstTaskStartDate(tasksList) {
+      if (!Array.isArray(tasksList) || !tasksList.length) return null;
+      // 1) Primeira tarefa cadastrada (ordem cronológica de cadastro/lista) com data definida, ou menor data de tarefa vinculada
+      const dueDates = tasksList.map(t => parseIsoDateLocal(t.due)).filter(Boolean).sort((a, b) => a - b);
+      if (dueDates.length) return dueDates[0];
+      // 2) Se nenhuma tarefa tiver data de entrega ainda, usa a data de cadastro da primeira tarefa cadastrada
+      const firstCreatedTask = tasksList[tasksList.length - 1];
+      return getTaskRegistrationDate(firstCreatedTask);
+    }
+
+    function computeItemTimelineDates(item, tasksList, fallbackStart, fallbackEnd) {
       const today = new Date();
       today.setHours(12, 0, 0, 0);
-      const validChildren = childDates.filter(Boolean).sort((a, b) => a - b);
+      const validDueDates = (tasksList || []).map(t => parseIsoDateLocal(t.due)).filter(Boolean).sort((a, b) => a - b);
+      const explicitStart = parseIsoDateLocal(item.startDate);
       const explicitEnd = parseIsoDateLocal(item.deadline || item.due) || parseIsoDateLocal(fallbackEnd);
 
-      let end = explicitEnd || (validChildren.length ? validChildren[validChildren.length - 1] : addDaysToDate(today, 10));
-      let start = validChildren.length
-        ? addDaysToDate(validChildren[0], -2)
-        : addDaysToDate(end, -14);
+      const firstTaskStart = getFirstTaskStartDate(tasksList);
+      let start = explicitStart || firstTaskStart || fallbackStart || (explicitEnd ? addDaysToDate(explicitEnd, -7) : today);
+      let end = explicitEnd || (validDueDates.length ? validDueDates[validDueDates.length - 1] : addDaysToDate(start, 7));
 
-      if (start > end) start = addDaysToDate(end, -5);
-      if (end.getTime() === start.getTime()) end = addDaysToDate(end, 2);
-      return { start, end, hasExplicitEnd: Boolean(explicitEnd) };
+      if (start > end) {
+        if (explicitStart && !explicitEnd) end = addDaysToDate(start, 5);
+        else start = end;
+      }
+      if (end.getTime() === start.getTime()) end = addDaysToDate(end, 1);
+      return {
+        start,
+        end,
+        hasExplicitStart: Boolean(explicitStart),
+        hasExplicitEnd: Boolean(explicitEnd)
+      };
     }
 
     function renderProjectsGanttHTML(projectsList, q) {
@@ -5540,16 +5595,12 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       const itemsData = projectsList.map(proj => {
         const pEpics = state.epics.filter(e => e.projectId === proj.id && (!q || `${proj.code} ${proj.name} ${e.code} ${e.title}`.toLowerCase().includes(q)));
         const pTasks = state.tasks.filter(t => t.projectId === proj.id);
+        const pDates = computeItemTimelineDates(proj, pTasks, null, null);
         const epicEntries = pEpics.map(epic => {
           const eTasks = pTasks.filter(t => t.epicId === epic.id);
-          const eDates = computeItemTimelineDates(epic, eTasks.map(t => parseIsoDateLocal(t.due)), proj.deadline);
+          const eDates = computeItemTimelineDates(epic, eTasks, pDates.start, proj.deadline);
           return { epic, eTasks, ...eDates };
         });
-        const allProjChildDates = [
-          ...pTasks.map(t => parseIsoDateLocal(t.due)),
-          ...epicEntries.flatMap(x => [x.start, x.end])
-        ];
-        const pDates = computeItemTimelineDates(proj, allProjChildDates, null);
         return { proj, epicEntries, ...pDates };
       });
 
@@ -6655,6 +6706,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
         ownerSel.value = p.ownerId;
         populateProjectCategorySelect(p.category);
         document.getElementById('project-status').value = p.status;
+        document.getElementById('project-start-date').value = p.startDate || '';
         document.getElementById('project-deadline').value = p.deadline || '';
         document.getElementById('project-desc').value = p.description || '';
         document.getElementById('project-delete-btn').style.display = isAdmin() ? 'inline-flex' : 'none';
@@ -6667,6 +6719,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
         ownerSel.value = currentSession?.userId || 'u_rafaela';
         populateProjectCategorySelect(getCurrentUserObj()?.area || state.categories[0]);
         document.getElementById('project-status').value = 'Em andamento';
+        document.getElementById('project-start-date').value = '';
         document.getElementById('project-deadline').value = '';
         document.getElementById('project-desc').value = '';
         document.getElementById('project-delete-btn').style.display = 'none';
@@ -6680,13 +6733,20 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       const name = document.getElementById('project-name').value.trim();
       if (!name) { showToast('Informe o nome do projeto.'); return; }
       const id = document.getElementById('project-id').value;
+      const startDateVal = document.getElementById('project-start-date').value;
+      const deadlineVal = document.getElementById('project-deadline').value;
+      if (startDateVal && deadlineVal && startDateVal > deadlineVal) {
+        showToast('A data de início não pode ser posterior à previsão de entrega.');
+        return;
+      }
       const payload = {
         name,
         ownerId: document.getElementById('project-owner').value,
         category: document.getElementById('project-category').value,
         status: document.getElementById('project-status').value,
         color: document.getElementById('project-color').value || '#07384D',
-        deadline: document.getElementById('project-deadline').value,
+        startDate: startDateVal,
+        deadline: deadlineVal,
         description: document.getElementById('project-desc').value.trim()
       };
 
@@ -6705,7 +6765,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       await safeDbUpsert('vulp_projects', {
         id: savedProj.id, code: savedProj.code, name: savedProj.name, owner_id: savedProj.ownerId || null,
         category: savedProj.category, status: savedProj.status, color: savedProj.color,
-        deadline: savedProj.deadline || null, description: savedProj.description || ''
+        start_date: savedProj.startDate || null, deadline: savedProj.deadline || null, description: savedProj.description || ''
       });
       populateSelectOptions();
       closeModal('project-modal');
@@ -6750,6 +6810,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
         projSel.value = e.projectId;
         document.getElementById('epic-title').value = e.title;
         ownerSel.value = e.ownerId || '';
+        document.getElementById('epic-start-date').value = e.startDate || '';
         document.getElementById('epic-deadline').value = e.deadline || '';
         document.getElementById('epic-desc').value = e.description || '';
         document.getElementById('epic-delete-btn').style.display = isAdmin() ? 'inline-flex' : 'none';
@@ -6761,6 +6822,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
         projSel.value = preselectedProjectId || visProjects[0].id;
         document.getElementById('epic-title').value = '';
         ownerSel.value = currentSession?.userId || 'u_rafaela';
+        document.getElementById('epic-start-date').value = '';
         document.getElementById('epic-deadline').value = '';
         document.getElementById('epic-desc').value = '';
         document.getElementById('epic-delete-btn').style.display = 'none';
@@ -6776,13 +6838,20 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       if (!title || !projectId) { showToast('Informe o projeto e o nome do épico.'); return; }
       if (!canEditInProject(projectId)) { showToast('Sem permissão de contribuição neste projeto.'); return; }
       const id = document.getElementById('epic-id').value;
+      const startDateVal = document.getElementById('epic-start-date').value;
+      const deadlineVal = document.getElementById('epic-deadline').value;
+      if (startDateVal && deadlineVal && startDateVal > deadlineVal) {
+        showToast('A data de início do épico não pode ser posterior ao prazo alvo.');
+        return;
+      }
       const existingEpic = id ? getEpic(id) : null;
       const payload = {
         projectId, title,
         ownerId: document.getElementById('epic-owner').value,
         status: existingEpic ? (existingEpic.status || 'Em andamento') : 'Em andamento',
         color: document.getElementById('epic-color').value || '#5ADCE8',
-        deadline: document.getElementById('epic-deadline').value,
+        startDate: startDateVal,
+        deadline: deadlineVal,
         description: document.getElementById('epic-desc').value.trim()
       };
 
@@ -6801,7 +6870,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       await safeDbUpsert('vulp_epics', {
         id: savedEpic.id, code: savedEpic.code, project_id: savedEpic.projectId, title: savedEpic.title,
         owner_id: savedEpic.ownerId || null, status: savedEpic.status, color: savedEpic.color,
-        deadline: savedEpic.deadline || null, description: savedEpic.description || ''
+        start_date: savedEpic.startDate || null, deadline: savedEpic.deadline || null, description: savedEpic.description || ''
       });
       populateSelectOptions();
       closeModal('epic-modal');
@@ -6834,7 +6903,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       await safeDbUpsert('vulp_epics', {
         id: epic.id, code: epic.code, project_id: epic.projectId, title: epic.title,
         owner_id: epic.ownerId || null, status: epic.status, color: epic.color || '#5ADCE8',
-        deadline: epic.deadline || null, description: epic.description || ''
+        start_date: epic.startDate || null, deadline: epic.deadline || null, description: epic.description || ''
       });
       showToast(newStatus === 'Concluído' ? `Épico ${epic.code} concluído!` : `Épico ${epic.code} reaberto.`);
       refreshCurrentView();
