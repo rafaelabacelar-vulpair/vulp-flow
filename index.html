@@ -592,37 +592,78 @@
       flex: 1;
     }
 
-    /* Barra de Filtros Compacta */
+    /* Barra de Filtros Unificada e Ancorada */
     .filter-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 12px;
       flex-wrap: wrap;
+      background: var(--surface-subtle);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      padding: 9px 14px;
     }
     .filter-bar__left {
       display: flex;
       align-items: center;
       gap: 8px;
       flex-wrap: wrap;
+      flex: 1;
+      min-width: 0;
+    }
+    .filter-bar__label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding-right: 4px;
+      flex-shrink: 0;
     }
     .filter-select {
       font-family: var(--font-main);
       font-size: 12px;
       color: var(--navy);
-      background: var(--surface-subtle);
+      background: var(--white);
       border: 1px solid var(--line);
-      border-radius: var(--radius-md);
-      height: 32px;
-      padding: 0 10px;
+      border-radius: 6px;
+      height: 30px;
+      padding: 0 9px;
       cursor: pointer;
-      max-width: 220px;
+      max-width: 195px;
+      transition: border-color .15s, background-color .15s;
     }
     .filter-select:hover { border-color: var(--navy); }
     .filter-select.is-filtered {
       background: var(--mint-card);
       border-color: var(--navy);
       font-weight: 700;
+    }
+    .more-filters-wrap {
+      position: relative;
+      display: inline-flex;
+    }
+    .more-filters-popover {
+      position: absolute;
+      left: 0;
+      top: calc(100% + 6px);
+      width: 270px;
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      padding: 14px;
+      display: none;
+      flex-direction: column;
+      gap: 11px;
+      z-index: 65;
+    }
+    .more-filters-popover.is-open {
+      display: flex;
     }
 
     /* ==========================================================================
@@ -1980,7 +2021,7 @@
         <span class="tag tag--lime-pill" id="context-alert-badge" style="font-size:10px">ESCOPO</span>
       </div>
 
-      <!-- TOPBAR ENXUTA E PADRONIZADA -->
+      <!-- TOPBAR CONTEXTUAL (1 BOTÃO PRIMÁRIO POR ABA) -->
       <header class="topbar">
         <div class="topbar-left">
           <h1 class="t-h1" id="topbar-title">Tarefas</h1>
@@ -1988,32 +2029,25 @@
         </div>
 
         <div class="topbar-right">
-          <input type="search" id="global-search" class="field__input" style="height:32px;width:220px" placeholder="Buscar por título ou ID..." oninput="refreshCurrentView()" />
-          <div class="editor-only topbar-new-wrap">
-            <button type="button" class="btn btn--sm btn--primary" onclick="openTaskModal(null)">+ Nova tarefa</button>
-            <div class="card-menu-wrap">
-              <button type="button" class="btn btn--sm btn--secondary" onclick="toggleCardDropdownMenu('topbar-create-menu', event)" title="Mais opções de criação e configuração">+ Criar / Configurar ▾</button>
-              <div class="card-menu-dropdown" id="topbar-create-menu" style="min-width:195px">
-                <button type="button" class="card-menu-item" onclick="openEpicModal()">+ Novo épico</button>
-                <button type="button" class="card-menu-item non-guest-only" onclick="openProjectModal()">+ Novo projeto</button>
-                <button type="button" class="card-menu-item" onclick="openNewDocModal()">+ Nova página (Doc)</button>
-                <button type="button" class="card-menu-item" onclick="openNewLinkDocModal()">+ Link / Planilha</button>
-                <div class="card-menu-sep non-guest-only"></div>
-                <button type="button" class="card-menu-item non-guest-only" onclick="openStatusesModal()">Configurar fases do Kanban</button>
-                <button type="button" class="card-menu-item non-guest-only" onclick="openCategoriesModal()">Configurar áreas / frentes</button>
-              </div>
-            </div>
-          </div>
+          <input type="search" id="global-search" class="field__input" style="height:32px;width:230px" placeholder="Buscar por título ou ID..." oninput="refreshCurrentView()" />
+          <div class="editor-only topbar-new-wrap" id="topbar-contextual-actions"></div>
         </div>
       </header>
 
       <main class="workspace">
         <!-- ====================================================================
-             ABA 1: TAREFAS (COM PROJETOS E ROTINAS OPERACIONAIS SEM PROJETO)
+             ABA 1: TAREFAS (FILTROS ANCORADOS EM PAINEL ÚNICO + MAIS FILTROS)
              ==================================================================== -->
         <section id="view-tasks" style="display:flex;flex-direction:column;gap:14px">
           <div class="filter-bar">
             <div class="filter-bar__left">
+              <span class="filter-bar__label">Filtrar:</span>
+              <select id="filter-project" class="filter-select" onchange="onFilterProjectChange()">
+                <option value="ALL">Projeto: Todos</option>
+              </select>
+              <select id="filter-assignee" class="filter-select" onchange="renderTasks()">
+                <option value="ALL">Responsável: Todos</option>
+              </select>
               <select id="filter-date" class="filter-select" onchange="renderTasks()">
                 <option value="ALL">Prazo: Todos</option>
                 <option value="OVERDUE">Atrasadas</option>
@@ -2023,28 +2057,38 @@
                 <option value="FUTURE">Futuras</option>
                 <option value="NO_DATE">Sem prazo</option>
               </select>
-              <select id="filter-project" class="filter-select" onchange="onFilterProjectChange()">
-                <option value="ALL">Projeto: Todos</option>
-              </select>
-              <select id="filter-epic" class="filter-select" onchange="renderTasks()">
-                <option value="ALL">Épico: Todos</option>
-              </select>
-              <select id="filter-area" class="filter-select" onchange="renderTasks()">
-                <option value="ALL">Área: Todas</option>
-              </select>
-              <select id="filter-assignee" class="filter-select" onchange="renderTasks()">
-                <option value="ALL">Responsável: Todos</option>
-              </select>
-              <select id="filter-recurrence" class="filter-select" onchange="renderTasks()">
-                <option value="ALL">Frequência: Todas</option>
-                <option value="ONCE">Pontuais</option>
-                <option value="RECURRING">Recorrentes</option>
-                <option value="INFINITE">Recorrentes sem fim</option>
-              </select>
-              <button type="button" class="filter-clear-btn" id="btn-clear-task-filters" style="display:none" onclick="resetTaskFilters()">Limpar filtros ×</button>
+
+              <div class="more-filters-wrap" onclick="event.stopPropagation()">
+                <button type="button" class="btn btn--xs btn--secondary" id="btn-more-task-filters" onclick="toggleMoreTaskFilters(event)">Mais filtros ▾</button>
+                <div class="more-filters-popover" id="more-task-filters-popover">
+                  <div class="field">
+                    <label class="field__label">Épico</label>
+                    <select id="filter-epic" class="filter-select" style="max-width:100%;width:100%" onchange="renderTasks()">
+                      <option value="ALL">Épico: Todos</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label class="field__label">Área</label>
+                    <select id="filter-area" class="filter-select" style="max-width:100%;width:100%" onchange="renderTasks()">
+                      <option value="ALL">Área: Todas</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label class="field__label">Frequência</label>
+                    <select id="filter-recurrence" class="filter-select" style="max-width:100%;width:100%" onchange="renderTasks()">
+                      <option value="ALL">Frequência: Todas</option>
+                      <option value="ONCE">Pontuais</option>
+                      <option value="RECURRING">Recorrentes</option>
+                      <option value="INFINITE">Recorrentes sem fim</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <button type="button" class="filter-clear-btn" id="btn-clear-task-filters" style="display:none" onclick="resetTaskFilters()">Limpar ×</button>
             </div>
 
-            <div class="segmented-group">
+            <div class="segmented-group" style="background:var(--white)">
               <button class="segmented-btn is-active" id="btn-mode-kanban" onclick="setTaskDisplay('kanban')">Kanban</button>
               <button class="segmented-btn" id="btn-mode-list" onclick="setTaskDisplay('list')">Tabela</button>
             </div>
@@ -2059,6 +2103,7 @@
         <section id="view-projects" style="display:none;flex-direction:column;gap:14px">
           <div class="filter-bar">
             <div class="filter-bar__left">
+              <span class="filter-bar__label">Filtrar:</span>
               <select id="cascade-status-filter" class="filter-select" onchange="renderCascadeView()">
                 <option value="ALL">Fase: Todas</option>
                 <option value="Planejamento">Planejamento</option>
@@ -2079,11 +2124,12 @@
         </section>
 
         <!-- ====================================================================
-             ABA 3: DOCUMENTOS (ESTILO CONFLUENCE — EDIÇÃO RICA + IMAGENS)
+             ABA 3: DOCUMENTOS
              ==================================================================== -->
         <section id="view-docs" style="display:none;flex-direction:column;gap:14px">
           <div class="filter-bar" id="docs-main-filter-bar">
             <div class="filter-bar__left">
+              <span class="filter-bar__label">Filtrar:</span>
               <select id="wiki-project-filter" class="filter-select" onchange="activeGlobalDocId = null; renderGlobalWiki()">
                 <option value="ALL">Projeto: Todos</option>
               </select>
@@ -2092,32 +2138,29 @@
                 <option value="page">Páginas</option>
                 <option value="link">Planilhas & Links</option>
               </select>
-              <button type="button" class="btn btn--xs btn--ghost" onclick="toggleAllDocProjectBlocks(true)">Expandir tudo</button>
-              <button type="button" class="btn btn--xs btn--ghost" onclick="toggleAllDocProjectBlocks(false)">Recolher tudo</button>
             </div>
-            <div class="editor-only" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <div style="display:flex;gap:6px;align-items:center">
               <input type="file" id="conf-image-upload-input" accept="image/*" style="position:fixed;left:-9999px;opacity:0" onchange="handleConfluenceImageUpload(event)" />
               <input type="file" id="md-file-upload-input" accept=".md,.markdown,.txt,.html" multiple style="position:fixed;left:-9999px;opacity:0" onchange="handleMarkdownFileUpload(event)" />
-              <button type="button" class="btn btn--sm btn--secondary" onclick="triggerDocFileUpload()">Importar</button>
-              <button type="button" class="btn btn--sm btn--secondary" onclick="openNewLinkDocModal()">+ Link / Planilha</button>
-              <button type="button" class="btn btn--sm btn--primary" onclick="openNewDocModal()">+ Nova página</button>
+              <button type="button" class="btn btn--xs btn--ghost" onclick="toggleAllDocProjectBlocks(true)">Expandir tudo</button>
+              <button type="button" class="btn btn--xs btn--ghost" onclick="toggleAllDocProjectBlocks(false)">Recolher tudo</button>
             </div>
           </div>
           <div id="global-wiki-container"></div>
         </section>
 
         <!-- ====================================================================
-             ABA 4: EQUIPE & ESTRUTURA ORGANIZACIONAL (ÁREA -> GESTOR -> LIDERADOS)
+             ABA 4: EQUIPE & ESTRUTURA ORGANIZACIONAL
              ==================================================================== -->
         <section id="view-team" style="display:none;flex-direction:column;gap:14px">
           <div class="filter-bar">
             <div class="filter-bar__left">
+              <span class="filter-bar__label">Estrutura:</span>
               <button type="button" class="btn btn--xs btn--ghost" onclick="toggleAllOrgBlocks(true)">Expandir tudo</button>
               <button type="button" class="btn btn--xs btn--ghost" onclick="toggleAllOrgBlocks(false)">Recolher tudo</button>
             </div>
             <div class="admin-only" style="display:flex;gap:8px;align-items:center">
-              <button type="button" class="btn btn--sm btn--secondary" onclick="openCategoriesModal()">Áreas</button>
-              <button type="button" class="btn btn--sm btn--primary" id="btn-toggle-new-member" onclick="toggleNewMemberPanel()">+ Novo usuário</button>
+              <button type="button" class="btn btn--xs btn--secondary" onclick="openCategoriesModal()">Gerenciar áreas</button>
             </div>
           </div>
 
@@ -3863,6 +3906,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       localStorage.setItem(SESSION_KEY, JSON.stringify(currentSession));
       document.getElementById('login-gate').classList.remove('is-open');
       applySessionPermissions();
+      renderTopbarContextualActions(currentView);
       populateSelectOptions();
       applyUrlQueryFilters();
       refreshCurrentView();
@@ -4447,8 +4491,46 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
         supabase: 'Banco Supabase'
       };
       document.getElementById('topbar-title').textContent = titles[view];
+      renderTopbarContextualActions(view);
       populateSelectOptions();
       refreshCurrentView();
+    }
+
+    function renderTopbarContextualActions(view) {
+      const box = document.getElementById('topbar-contextual-actions');
+      if (!box) return;
+      if (!canEdit()) {
+        box.innerHTML = '';
+        return;
+      }
+      if (view === 'tasks') {
+        box.innerHTML = `
+          <button type="button" class="btn btn--sm btn--primary" onclick="openTaskModal(null)">+ Nova tarefa</button>
+          <button type="button" class="btn btn--sm btn--secondary non-guest-only" onclick="openStatusesModal()" title="Configurar colunas do Kanban">Fases</button>
+        `;
+      } else if (view === 'projects') {
+        box.innerHTML = `
+          <button type="button" class="btn btn--sm btn--primary non-guest-only" onclick="openProjectModal()">+ Novo projeto</button>
+          <button type="button" class="btn btn--sm btn--secondary" onclick="openEpicModal()">+ Épico</button>
+        `;
+      } else if (view === 'docs') {
+        box.innerHTML = `
+          <button type="button" class="btn btn--sm btn--primary" onclick="openNewDocModal()">+ Nova página</button>
+          <div class="card-menu-wrap">
+            <button type="button" class="btn btn--sm btn--secondary" onclick="toggleCardDropdownMenu('docs-topbar-more', event)">+ Mais ▾</button>
+            <div class="card-menu-dropdown" id="docs-topbar-more" style="min-width:175px">
+              <button type="button" class="card-menu-item" onclick="openNewLinkDocModal()">+ Link / Planilha</button>
+              <button type="button" class="card-menu-item" onclick="triggerDocFileUpload()">Importar arquivo (.md)</button>
+            </div>
+          </div>
+        `;
+      } else if (view === 'team') {
+        box.innerHTML = isAdmin() ? `
+          <button type="button" class="btn btn--sm btn--primary" id="btn-toggle-new-member" onclick="toggleNewMemberPanel()">+ Novo usuário</button>
+        ` : '';
+      } else {
+        box.innerHTML = '';
+      }
     }
 
     function refreshCurrentView() {
@@ -4795,6 +4877,12 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       });
     }
 
+    function toggleMoreTaskFilters(ev) {
+      if (ev) ev.stopPropagation();
+      const pop = document.getElementById('more-task-filters-popover');
+      if (pop) pop.classList.toggle('is-open');
+    }
+
     function resetTaskFilters() {
       ['filter-date', 'filter-project', 'filter-epic', 'filter-area', 'filter-assignee', 'filter-recurrence'].forEach(id => {
         const el = document.getElementById(id);
@@ -4809,6 +4897,21 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
     function renderTasks() {
       const container = document.getElementById('tasks-container');
       const tasks = getFilteredTasks();
+      const extraIds = ['filter-epic', 'filter-area', 'filter-recurrence'];
+      let extraActiveCount = 0;
+      extraIds.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.classList.toggle('is-filtered', el.value !== 'ALL');
+          if (el.value !== 'ALL') extraActiveCount++;
+        }
+      });
+      const moreBtn = document.getElementById('btn-more-task-filters');
+      if (moreBtn) {
+        moreBtn.textContent = extraActiveCount > 0 ? `Mais filtros (${extraActiveCount}) ▾` : 'Mais filtros ▾';
+        moreBtn.className = extraActiveCount > 0 ? 'btn btn--xs btn--soft' : 'btn btn--xs btn--secondary';
+      }
+
       const anyFilterActive = ['filter-date', 'filter-project', 'filter-epic', 'filter-area', 'filter-assignee', 'filter-recurrence'].some(id => {
         const el = document.getElementById(id);
         return el && el.value !== 'ALL';
@@ -5048,6 +5151,8 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
 
     document.addEventListener('click', () => {
       document.querySelectorAll('.card-menu-dropdown.is-open').forEach(el => el.classList.remove('is-open'));
+      const pop = document.getElementById('more-task-filters-popover');
+      if (pop) pop.classList.remove('is-open');
     });
 
     function renderSingleCascadeProjectHTML(proj, q, admin) {
@@ -5089,11 +5194,10 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
                   <option value="Em andamento" ${(proj.status || 'Em andamento') === 'Em andamento' ? 'selected' : ''}>Em andamento</option>
                   <option value="Concluído" ${proj.status === 'Concluído' ? 'selected' : ''}>Concluído</option>
                 </select>
-                <button class="btn btn--xs btn--primary" onclick="openTaskModal(null, '${proj.id}')">+ Tarefa</button>
-
                 <div class="card-menu-wrap">
-                  <button type="button" class="icon-btn" style="border-color:var(--line);background:var(--white)" title="Mais ações do projeto" onclick="toggleCardDropdownMenu('proj-menu-${proj.id}', event)">•••</button>
+                  <button type="button" class="icon-btn" style="border-color:var(--line);background:var(--white)" title="Ações do projeto" onclick="toggleCardDropdownMenu('proj-menu-${proj.id}', event)">•••</button>
                   <div class="card-menu-dropdown" id="proj-menu-${proj.id}">
+                    <button type="button" class="card-menu-item" onclick="openTaskModal(null, '${proj.id}')">+ Nova tarefa</button>
                     <button type="button" class="card-menu-item" onclick="openEpicModal(null, '${proj.id}')">+ Novo épico</button>
                     <button type="button" class="card-menu-item" onclick="openNewDocModal('${proj.id}')">+ Novo documento</button>
                     <button type="button" class="card-menu-item non-guest-only" onclick="openProjectModal('${proj.id}')">Editar projeto</button>
@@ -5131,10 +5235,10 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
 
                     <div style="display:flex;align-items:center;gap:6px" onclick="event.stopPropagation()">
                       ${editableProj ? `
-                        <button class="btn btn--xs btn--secondary" onclick="openTaskModal(null, '${proj.id}', '${epic.id}')">+ Tarefa</button>
                         <div class="card-menu-wrap">
-                          <button type="button" class="icon-btn" style="width:26px;height:26px" title="Mais opções do épico" onclick="toggleCardDropdownMenu('epic-menu-${epic.id}', event)">•••</button>
+                          <button type="button" class="icon-btn" style="width:26px;height:26px" title="Opções do épico" onclick="toggleCardDropdownMenu('epic-menu-${epic.id}', event)">•••</button>
                           <div class="card-menu-dropdown" id="epic-menu-${epic.id}">
+                            <button type="button" class="card-menu-item" onclick="openTaskModal(null, '${proj.id}', '${epic.id}')">+ Nova tarefa</button>
                             <button type="button" class="card-menu-item" onclick="openEpicModal('${epic.id}')">Editar épico</button>
                             ${admin ? `
                               <div class="card-menu-sep"></div>
@@ -8579,6 +8683,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
 
     // Inicialização
     initSession();
+    renderTopbarContextualActions(currentView);
     updateCounters();
     populateSelectOptions();
     renderTasks();
