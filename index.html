@@ -1354,6 +1354,43 @@
       background: var(--surface-subtle);
       border-bottom: 1px solid var(--line);
     }
+    .tts-player-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--mint-page);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-pill);
+      padding: 3px 8px;
+      flex-wrap: wrap;
+    }
+    .tts-player-bar.is-playing {
+      background: var(--navy);
+      border-color: var(--navy);
+      color: var(--white);
+    }
+    .tts-player-bar.is-playing .tts-status-label {
+      color: var(--teal);
+    }
+    .tts-status-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--navy);
+      padding: 0 4px;
+      white-space: nowrap;
+    }
+    .tts-speed-select {
+      font-family: var(--font-main);
+      font-size: 11px;
+      font-weight: 700;
+      height: 24px;
+      padding: 0 6px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--line);
+      background: var(--white);
+      color: var(--navy);
+      cursor: pointer;
+    }
     .conf-workspace {
       display: block;
     }
@@ -4340,6 +4377,9 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
     }
 
     function switchView(view) {
+      if (currentView === 'docs' && view !== 'docs') {
+        stopDocSpeech(true);
+      }
       if (view === 'supabase' && !isAdmin()) {
         showToast('Acesso restrito ao Admin Master.');
         return;
@@ -6424,7 +6464,234 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       renderGlobalWiki();
     }
 
+    let ttsState = {
+      docId: null,
+      chunks: [],
+      index: 0,
+      isPlaying: false,
+      isPaused: false,
+      rate: 1.0
+    };
+
+    function getBestPortugueseVoice() {
+      if (!('speechSynthesis' in window)) return null;
+      const voices = window.speechSynthesis.getVoices() || [];
+      return voices.find(v => v.lang && v.lang.toLowerCase() === 'pt-br' && (v.name.includes('Google') || v.name.includes('Microsoft') || v.name.includes('Natural') || v.name.includes('Luciana') || v.name.includes('Francisca')))
+        || voices.find(v => v.lang && v.lang.toLowerCase().startsWith('pt-br'))
+        || voices.find(v => v.lang && v.lang.toLowerCase().startsWith('pt'))
+        || null;
+    }
+
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = () => { getBestPortugueseVoice(); };
+    }
+
+    function extractReadableChunksFromDoc(doc) {
+      if (!doc) return [];
+      const chunks = [];
+      const cleanTitle = (doc.title || '').replace(/\.(md|markdown|txt|html)$/i, '').trim();
+      if (cleanTitle) chunks.push(cleanTitle + '.');
+
+      if (doc.docType === 'link') {
+        if (doc.content && doc.content.trim()) {
+          chunks.push(doc.content.trim());
+        } else {
+          chunks.push('Planilha ou link externo vinculado ao projeto.');
+        }
+        return chunks;
+      }
+
+      const liveEditor = (activeGlobalDocId === doc.id) ? document.getElementById('conf-editor-body') : null;
+      const wrapper = document.createElement('div');
+      wrapper.innerHTML = liveEditor ? liveEditor.innerHTML : (doc.content || '');
+
+      const blocks = wrapper.querySelectorAll('h1, h2, h3, h4, p, li, blockquote, pre, tr');
+      if (blocks.length) {
+        blocks.forEach(el => {
+          // Evita duplicar texto de <li> ou <p> que estejam dentro de células de tabela já capturadas por <tr>
+          if (el.tagName !== 'TR' && el.closest('tr')) return;
+          let txt = '';
+          if (el.tagName === 'TR') {
+            const cells = Array.from(el.querySelectorAll('th, td'))
+              .map(c => (c.innerText || c.textContent || '').replace(/\s+/g, ' ').trim())
+              .filter(Boolean);
+            if (cells.length) txt = cells.join(': ');
+          } else {
+            txt = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
+          }
+          if (txt && txt.length > 1) {
+            chunks.push(txt);
+          }
+        });
+      }
+
+      if (chunks.length <= 1) {
+        const plain = (wrapper.innerText || wrapper.textContent || '').replace(/\s+/g, ' ').trim();
+        if (plain) {
+          plain.split(/(?<=[.!?])\s+/).forEach(s => {
+            if (s.trim()) chunks.push(s.trim());
+          });
+        }
+      }
+      return chunks;
+    }
+
+    function updateTtsPlayerUI() {
+      const bar = document.getElementById('tts-player-bar');
+      const statusEl = document.getElementById('tts-status-label');
+      const playBtn = document.getElementById('tts-play-pause-btn');
+      const prevBtn = document.getElementById('tts-prev-btn');
+      const nextBtn = document.getElementById('tts-next-btn');
+      const stopBtn = document.getElementById('tts-stop-btn');
+      const rateSel = document.getElementById('tts-rate-select');
+      if (!bar || !playBtn) return;
+
+      if (rateSel) rateSel.value = String(ttsState.rate);
+
+      if (ttsState.isPlaying && !ttsState.isPaused) {
+        bar.classList.add('is-playing');
+        playBtn.textContent = '⏸ Pausar';
+        playBtn.className = 'btn btn--xs btn--teal';
+        if (prevBtn) prevBtn.style.display = 'inline-flex';
+        if (nextBtn) nextBtn.style.display = 'inline-flex';
+        if (stopBtn) stopBtn.style.display = 'inline-flex';
+        if (statusEl) statusEl.textContent = `Lendo ${Math.min(ttsState.index + 1, ttsState.chunks.length)}/${ttsState.chunks.length}`;
+      } else if (ttsState.isPaused) {
+        bar.classList.add('is-playing');
+        playBtn.textContent = '▶ Continuar';
+        playBtn.className = 'btn btn--xs btn--teal';
+        if (prevBtn) prevBtn.style.display = 'inline-flex';
+        if (nextBtn) nextBtn.style.display = 'inline-flex';
+        if (stopBtn) stopBtn.style.display = 'inline-flex';
+        if (statusEl) statusEl.textContent = `Pausado (${ttsState.index + 1}/${ttsState.chunks.length})`;
+      } else {
+        bar.classList.remove('is-playing');
+        playBtn.textContent = '▶ Ouvir';
+        playBtn.className = 'btn btn--xs btn--primary';
+        if (prevBtn) prevBtn.style.display = 'none';
+        if (nextBtn) nextBtn.style.display = 'none';
+        if (stopBtn) stopBtn.style.display = 'none';
+        if (statusEl) statusEl.textContent = 'Ouvir documento';
+      }
+    }
+
+    function speakCurrentChunk() {
+      if (!('speechSynthesis' in window)) {
+        showToast('Seu navegador não suporta leitura em voz alta.');
+        return;
+      }
+      window.speechSynthesis.cancel();
+
+      if (!ttsState.chunks.length || ttsState.index >= ttsState.chunks.length) {
+        stopDocSpeech(true);
+        showToast('Leitura do documento concluída.');
+        return;
+      }
+
+      const text = ttsState.chunks[ttsState.index];
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'pt-BR';
+      utter.rate = ttsState.rate || 1.0;
+      const voice = getBestPortugueseVoice();
+      if (voice) utter.voice = voice;
+
+      utter.onend = () => {
+        if (!ttsState.isPlaying || ttsState.isPaused) return;
+        ttsState.index += 1;
+        if (ttsState.index < ttsState.chunks.length) {
+          updateTtsPlayerUI();
+          speakCurrentChunk();
+        } else {
+          stopDocSpeech(true);
+          showToast('Leitura do documento concluída.');
+        }
+      };
+
+      utter.onerror = (e) => {
+        if (e && (e.error === 'interrupted' || e.error === 'canceled')) return;
+        stopDocSpeech(true);
+      };
+
+      ttsState.isPlaying = true;
+      ttsState.isPaused = false;
+      updateTtsPlayerUI();
+      window.speechSynthesis.speak(utter);
+    }
+
+    function toggleDocSpeech(docId) {
+      if (!('speechSynthesis' in window)) {
+        showToast('Seu navegador não suporta leitura em voz alta.');
+        return;
+      }
+      const doc = state.docs.find(d => d.id === docId);
+      if (!doc) return;
+
+      if (ttsState.docId === docId && ttsState.isPlaying && !ttsState.isPaused) {
+        window.speechSynthesis.pause();
+        ttsState.isPaused = true;
+        updateTtsPlayerUI();
+        return;
+      }
+
+      if (ttsState.docId === docId && ttsState.isPlaying && ttsState.isPaused) {
+        ttsState.isPaused = false;
+        window.speechSynthesis.resume();
+        updateTtsPlayerUI();
+        // Fallback caso o navegador tenha descartado a fila pausada
+        setTimeout(() => {
+          if (ttsState.isPlaying && !ttsState.isPaused && !window.speechSynthesis.speaking) {
+            speakCurrentChunk();
+          }
+        }, 250);
+        return;
+      }
+
+      const chunks = extractReadableChunksFromDoc(doc);
+      if (!chunks.length) {
+        showToast('Este documento está vazio para leitura.');
+        return;
+      }
+      ttsState.docId = docId;
+      ttsState.chunks = chunks;
+      ttsState.index = 0;
+      ttsState.isPlaying = true;
+      ttsState.isPaused = false;
+      speakCurrentChunk();
+    }
+
+    function stepDocSpeech(delta) {
+      if (!ttsState.chunks.length) return;
+      ttsState.index = Math.max(0, Math.min(ttsState.chunks.length - 1, ttsState.index + delta));
+      ttsState.isPlaying = true;
+      ttsState.isPaused = false;
+      speakCurrentChunk();
+    }
+
+    function changeDocSpeechRate(newRate) {
+      ttsState.rate = parseFloat(newRate) || 1.0;
+      if (ttsState.isPlaying && !ttsState.isPaused) {
+        speakCurrentChunk();
+      }
+    }
+
+    function stopDocSpeech(silent = false) {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+      ttsState.isPlaying = false;
+      ttsState.isPaused = false;
+      ttsState.index = 0;
+      updateTtsPlayerUI();
+    }
+
+    function openAndPlayDocument(docId) {
+      activeGlobalDocId = docId;
+      renderGlobalWiki();
+      setTimeout(() => toggleDocSpeech(docId), 80);
+    }
+
     function closeDocumentReader() {
+      stopDocSpeech(true);
       activeGlobalDocId = null;
       renderGlobalWiki();
     }
@@ -6473,6 +6740,9 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
             </div>
 
             <div style="display:flex;align-items:center;gap:5px;flex-shrink:0">
+              ${!dIsLink ? `
+                <button type="button" class="btn btn--xs btn--soft" onclick="openAndPlayDocument('${d.id}')" title="Abrir e ouvir documento em voz alta">▶ Ouvir</button>
+              ` : ''}
               ${dIsLink && d.externalUrl ? `
                 <a href="${escapeHtmlText(d.externalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn--xs btn--primary" title="Abrir link diretamente em nova aba">Abrir ↗</a>
               ` : `
@@ -6640,10 +6910,27 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
         <div class="conf-workspace">
           <div class="conf-page-card">
             <div class="doc-reader-topbar">
-              <button type="button" class="btn btn--sm btn--secondary" onclick="closeDocumentReader()">
-                <svg class="va-icon" width="14" height="14"><use href="#va-arrow_back"/></svg>
-                <span>Todos os documentos</span>
-              </button>
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                <button type="button" class="btn btn--sm btn--secondary" onclick="closeDocumentReader()">
+                  <svg class="va-icon" width="14" height="14"><use href="#va-arrow_back"/></svg>
+                  <span>Todos os documentos</span>
+                </button>
+
+                <div class="tts-player-bar" id="tts-player-bar">
+                  <span class="tts-status-label" id="tts-status-label">Ouvir documento</span>
+                  <button type="button" class="btn btn--xs btn--primary" id="tts-play-pause-btn" onclick="toggleDocSpeech('${doc.id}')">▶ Ouvir</button>
+                  <button type="button" class="btn btn--xs btn--secondary" id="tts-prev-btn" onclick="stepDocSpeech(-1)" style="display:none" title="Bloco anterior">⏮</button>
+                  <button type="button" class="btn btn--xs btn--secondary" id="tts-next-btn" onclick="stepDocSpeech(1)" style="display:none" title="Próximo bloco">⏭</button>
+                  <button type="button" class="btn btn--xs btn--danger-soft" id="tts-stop-btn" onclick="stopDocSpeech()" style="display:none" title="Parar leitura">■ Parar</button>
+                  <select id="tts-rate-select" class="tts-speed-select" onchange="changeDocSpeechRate(this.value)" title="Velocidade da voz">
+                    <option value="0.9">0.9x</option>
+                    <option value="1" selected>1.0x</option>
+                    <option value="1.2">1.2x</option>
+                    <option value="1.4">1.4x</option>
+                    <option value="1.6">1.6x</option>
+                  </select>
+                </div>
+              </div>
 
               <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
                 ${!isLinkDoc && editable ? `<span class="t-micro" id="conf-save-status" style="margin-right:4px">Salvo</span>` : ''}
@@ -8233,6 +8520,10 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       };
       reader.readAsText(file);
     }
+
+    window.addEventListener('beforeunload', () => {
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    });
 
     // Inicialização
     initSession();
