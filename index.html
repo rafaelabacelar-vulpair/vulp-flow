@@ -1079,6 +1079,7 @@
     }
     .card-menu-dropdown.is-open {
       display: flex;
+      z-index: 120;
     }
     .card-menu-item {
       font-family: var(--font-main);
@@ -1141,7 +1142,7 @@
       border: 1px solid var(--line);
       border-radius: var(--radius-md);
       background: var(--surface-subtle);
-      overflow: hidden;
+      overflow: visible;
     }
     .cascade-epic__header {
       padding: 10px 14px;
@@ -1152,6 +1153,11 @@
       flex-wrap: wrap;
       cursor: pointer;
       user-select: none;
+      border-radius: var(--radius-md);
+    }
+    .cascade-epic:not(.is-collapsed) .cascade-epic__header {
+      border-bottom-left-radius: 0;
+      border-bottom-right-radius: 0;
     }
     .cascade-epic__header:hover {
       background: var(--mint-page);
@@ -1161,6 +1167,8 @@
       border-top: 1px solid var(--line);
       display: flex;
       flex-direction: column;
+      border-bottom-left-radius: var(--radius-md);
+      border-bottom-right-radius: var(--radius-md);
     }
     .cascade-epic.is-collapsed .cascade-epic__body {
       display: none;
@@ -1203,6 +1211,163 @@
     .progress-mini__fill {
       height: 100%;
       transition: width .2s ease;
+    }
+
+    /* ==========================================================================
+       GANTT / LINHA DO TEMPO DE PROJETOS E ÉPICOS
+       ========================================================================== */
+    .gantt-shell {
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      background: var(--white);
+      overflow-x: auto;
+      box-shadow: var(--shadow-xs);
+    }
+    .gantt-table {
+      width: 100%;
+      min-width: 960px;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+    .gantt-col-label {
+      width: 310px;
+      position: sticky;
+      left: 0;
+      z-index: 4;
+      background: var(--white);
+      border-right: 1px solid var(--line);
+    }
+    .gantt-thead th {
+      background: var(--navy);
+      color: var(--white);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 9px 6px;
+      text-align: center;
+      border-bottom: 1px solid var(--line-dark);
+      border-right: 1px solid rgba(90, 220, 232, 0.16);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .gantt-thead th.gantt-col-label {
+      background: var(--navy);
+      text-align: left;
+      padding-left: 14px;
+      z-index: 6;
+    }
+    .gantt-thead th.is-current-period {
+      background: #0B4C68;
+      color: var(--lime);
+      box-shadow: inset 0 -2px 0 var(--lime);
+    }
+    .gantt-row-project td {
+      background: var(--surface-subtle);
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      height: 44px;
+      padding: 0;
+      vertical-align: middle;
+    }
+    .gantt-row-project td.gantt-col-label {
+      background: var(--surface-subtle);
+      padding: 6px 12px;
+      cursor: pointer;
+    }
+    .gantt-row-project td.gantt-col-label:hover {
+      background: var(--mint-page);
+    }
+    .gantt-row-epic td {
+      background: var(--white);
+      border-bottom: 1px solid #F0F7F9;
+      height: 38px;
+      padding: 0;
+      vertical-align: middle;
+    }
+    .gantt-row-epic td.gantt-col-label {
+      background: var(--white);
+      padding: 5px 12px 5px 28px;
+      cursor: pointer;
+    }
+    .gantt-row-epic td.gantt-col-label:hover {
+      background: var(--surface-subtle);
+    }
+    .gantt-timeline-cell {
+      position: relative;
+      height: 100%;
+    }
+    .gantt-grid-lines {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      pointer-events: none;
+    }
+    .gantt-grid-cell {
+      border-right: 1px solid #EEF6F8;
+      height: 100%;
+    }
+    .gantt-grid-cell.is-current-period {
+      background: rgba(90, 220, 232, 0.07);
+    }
+    .gantt-today-marker {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 1.5px;
+      background: var(--amber);
+      z-index: 3;
+      pointer-events: none;
+    }
+    .gantt-bar {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      height: 20px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      padding: 0 8px;
+      font-size: 10.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+      z-index: 2;
+      box-shadow: var(--shadow-xs);
+      transition: filter .15s ease, transform .1s ease;
+    }
+    .gantt-bar:hover {
+      filter: brightness(0.95);
+      transform: translateY(-50%) scaleY(1.06);
+    }
+    .gantt-bar--project {
+      height: 22px;
+      border-radius: 6px;
+    }
+    .gantt-bar--epic {
+      height: 18px;
+      border-radius: 5px;
+    }
+    .gantt-bar__progress {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      background: rgba(255, 255, 255, 0.22);
+      pointer-events: none;
+    }
+    .gantt-legend {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 9px 14px;
+      background: var(--surface-subtle);
+      border-top: 1px solid var(--line);
+      font-size: 11px;
+      color: var(--muted);
     }
 
     /* ==========================================================================
@@ -2113,10 +2278,20 @@
               <select id="cascade-project-filter" class="filter-select" onchange="renderCascadeView()">
                 <option value="ALL">Projeto: Todos</option>
               </select>
+              <select id="gantt-scale-select" class="filter-select" style="display:none" onchange="renderCascadeView()">
+                <option value="month">Escala: Mensal</option>
+                <option value="week">Escala: Semanal</option>
+              </select>
             </div>
-            <div style="display:flex;gap:6px;align-items:center">
-              <button type="button" class="btn btn--xs btn--ghost" onclick="toggleAllCascade(true)">Expandir tudo</button>
-              <button type="button" class="btn btn--xs btn--ghost" onclick="toggleAllCascade(false)">Recolher tudo</button>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <div style="display:flex;gap:4px;align-items:center">
+                <button type="button" class="btn btn--xs btn--ghost" onclick="toggleAllCascade(true)">Expandir tudo</button>
+                <button type="button" class="btn btn--xs btn--ghost" onclick="toggleAllCascade(false)">Recolher tudo</button>
+              </div>
+              <div class="segmented-group" style="background:var(--white)">
+                <button type="button" class="segmented-btn is-active" id="btn-proj-mode-tree" onclick="setProjectDisplayMode('tree')">Árvore</button>
+                <button type="button" class="segmented-btn" id="btn-proj-mode-gantt" onclick="setProjectDisplayMode('gantt')">Gantt</button>
+              </div>
             </div>
           </div>
 
@@ -5216,30 +5391,38 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
             ${pEpics.map(epic => {
               const eColor = epic.color || '#5ADCE8';
               const eSt = getEpicStats(epic.id);
+              const isEpicDone = epic.status === 'Concluído';
+              const eDisplayPct = isEpicDone ? 100 : eSt.pct;
               const eOwner = getMember(epic.ownerId);
               const isEpicCollapsed = collapsedEpics.has(epic.id);
               const eTasks = state.tasks.filter(t => t.epicId === epic.id && (!q || `${t.code} ${t.title}`.toLowerCase().includes(q)));
 
               return `
-                <div class="cascade-epic ${isEpicCollapsed ? 'is-collapsed' : ''}" style="border-left:4px solid ${eColor}">
+                <div class="cascade-epic ${isEpicCollapsed ? 'is-collapsed' : ''}" style="border-left:4px solid ${isEpicDone ? '#1F6E43' : eColor};${isEpicDone ? 'opacity:0.84;' : ''}">
                   <div class="cascade-epic__header" onclick="toggleEpicCollapse('${epic.id}', event)">
                     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
                       <span class="chevron-icon">▼</span>
                       <span class="jira-label jira-label--epic">
-                        <span class="jira-dot" style="background:${eColor}"></span>
+                        <span class="jira-dot" style="background:${isEpicDone ? '#1F6E43' : eColor}"></span>
                         <span>${epic.code || 'E-?'}</span>
                       </span>
-                      <span class="t-h3">${epic.title}</span>
-                      <span class="t-micro">• ${eOwner.name} • ${eSt.done}/${eSt.total} tarefas (${eSt.pct}%)</span>
+                      <span class="t-h3" style="${isEpicDone ? 'text-decoration:line-through;color:var(--muted);' : ''}">${epic.title}</span>
+                      ${isEpicDone ? `<span class="tag tag--lime-pill" style="font-size:10px;padding:1px 7px">CONCLUÍDO</span>` : ''}
+                      <span class="t-micro">• ${eOwner.name} • ${eSt.done}/${eSt.total} (${eDisplayPct}%)</span>
                     </div>
 
                     <div style="display:flex;align-items:center;gap:6px" onclick="event.stopPropagation()">
+                      <div class="progress-mini" style="width:64px"><div class="progress-mini__fill" style="width:${eDisplayPct}%;background:${isEpicDone ? '#1F6E43' : eColor}"></div></div>
                       ${editableProj ? `
                         <div class="card-menu-wrap">
                           <button type="button" class="icon-btn" style="width:26px;height:26px" title="Opções do épico" onclick="toggleCardDropdownMenu('epic-menu-${epic.id}', event)">•••</button>
                           <div class="card-menu-dropdown" id="epic-menu-${epic.id}">
                             <button type="button" class="card-menu-item" onclick="openTaskModal(null, '${proj.id}', '${epic.id}')">+ Nova tarefa</button>
                             <button type="button" class="card-menu-item" onclick="openEpicModal('${epic.id}')">Editar épico</button>
+                            ${!isEpicDone
+                              ? `<button type="button" class="card-menu-item" style="font-weight:700" onclick="changeEpicStatus('${epic.id}', 'Concluído')">✓ Concluir épico</button>`
+                              : `<button type="button" class="card-menu-item" onclick="changeEpicStatus('${epic.id}', 'Em andamento')">↺ Reabrir épico</button>`
+                            }
                             ${admin ? `
                               <div class="card-menu-sep"></div>
                               <button type="button" class="card-menu-item card-menu-item--danger" onclick="deleteEpicById('${epic.id}', false)">Excluir épico</button>
@@ -5292,6 +5475,254 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       `;
     }
 
+    let projectDisplayMode = 'tree';
+
+    function setProjectDisplayMode(mode) {
+      projectDisplayMode = mode === 'gantt' ? 'gantt' : 'tree';
+      const treeBtn = document.getElementById('btn-proj-mode-tree');
+      const ganttBtn = document.getElementById('btn-proj-mode-gantt');
+      const scaleSel = document.getElementById('gantt-scale-select');
+      if (treeBtn) treeBtn.classList.toggle('is-active', projectDisplayMode === 'tree');
+      if (ganttBtn) ganttBtn.classList.toggle('is-active', projectDisplayMode === 'gantt');
+      if (scaleSel) scaleSel.style.display = projectDisplayMode === 'gantt' ? 'inline-block' : 'none';
+      renderCascadeView();
+    }
+
+    function parseIsoDateLocal(str) {
+      if (!str || typeof str !== 'string') return null;
+      const m = str.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (!m) return null;
+      return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0);
+    }
+
+    function addDaysToDate(d, days) {
+      const copy = new Date(d.getTime());
+      copy.setDate(copy.getDate() + days);
+      return copy;
+    }
+
+    function getTextColorForBg(hex) {
+      const h = (hex || '#07384D').replace('#', '');
+      if (h.length !== 6) return '#FFFFFF';
+      const r = parseInt(h.slice(0, 2), 16);
+      const g = parseInt(h.slice(2, 4), 16);
+      const b = parseInt(h.slice(4, 6), 16);
+      const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+      return lum > 0.62 ? '#07384D' : '#FFFFFF';
+    }
+
+    function computeItemTimelineDates(item, childDates, fallbackEnd) {
+      const today = new Date();
+      today.setHours(12, 0, 0, 0);
+      const validChildren = childDates.filter(Boolean).sort((a, b) => a - b);
+      const explicitEnd = parseIsoDateLocal(item.deadline || item.due) || parseIsoDateLocal(fallbackEnd);
+
+      let end = explicitEnd || (validChildren.length ? validChildren[validChildren.length - 1] : addDaysToDate(today, 14));
+      let start = validChildren.length
+        ? addDaysToDate(validChildren[0], -3)
+        : addDaysToDate(end, -21);
+
+      if (start > end) start = addDaysToDate(end, -7);
+      if (end.getTime() === start.getTime()) end = addDaysToDate(end, 3);
+      return { start, end, hasExplicitEnd: Boolean(explicitEnd) };
+    }
+
+    function renderProjectsGanttHTML(projectsList, q) {
+      const scale = document.getElementById('gantt-scale-select')?.value || 'month';
+      const today = new Date();
+      today.setHours(12, 0, 0, 0);
+
+      // Coletar todas as datas para definir o horizonte temporal
+      const itemsData = projectsList.map(proj => {
+        const pEpics = state.epics.filter(e => e.projectId === proj.id && (!q || `${proj.code} ${proj.name} ${e.code} ${e.title}`.toLowerCase().includes(q)));
+        const pTasks = state.tasks.filter(t => t.projectId === proj.id);
+        const epicEntries = pEpics.map(epic => {
+          const eTasks = pTasks.filter(t => t.epicId === epic.id);
+          const eDates = computeItemTimelineDates(epic, eTasks.map(t => parseIsoDateLocal(t.due)), proj.deadline);
+          return { epic, eTasks, ...eDates };
+        });
+        const allProjChildDates = [
+          ...pTasks.map(t => parseIsoDateLocal(t.due)),
+          ...epicEntries.flatMap(x => [x.start, x.end])
+        ];
+        const pDates = computeItemTimelineDates(proj, allProjChildDates, null);
+        return { proj, epicEntries, ...pDates };
+      });
+
+      let minDate = addDaysToDate(today, -15);
+      let maxDate = addDaysToDate(today, 45);
+      itemsData.forEach(d => {
+        if (d.start < minDate) minDate = d.start;
+        if (d.end > maxDate) maxDate = d.end;
+        d.epicEntries.forEach(ee => {
+          if (ee.start < minDate) minDate = ee.start;
+          if (ee.end > maxDate) maxDate = ee.end;
+        });
+      });
+
+      // Construir colunas de tempo (Mensal ou Semanal)
+      const buckets = [];
+      const monthNames = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+
+      if (scale === 'week') {
+        const startCursor = new Date(minDate.getFullYear(), minDate.getMonth(), minDate.getDate() - minDate.getDay(), 0, 0, 0);
+        const endLimit = addDaysToDate(maxDate, 7);
+        let cur = new Date(startCursor);
+        while (cur <= endLimit && buckets.length < 36) {
+          const bStart = new Date(cur);
+          const bEnd = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate() + 6, 23, 59, 59);
+          const isCur = today >= bStart && today <= bEnd;
+          buckets.push({
+            start: bStart,
+            end: bEnd,
+            label: `${String(bStart.getDate()).padStart(2, '0')}/${monthNames[bStart.getMonth()]}`,
+            isCurrent: isCur
+          });
+          cur.setDate(cur.getDate() + 7);
+        }
+      } else {
+        const startCursor = new Date(minDate.getFullYear(), minDate.getMonth(), 1, 0, 0, 0);
+        const endLimit = new Date(maxDate.getFullYear(), maxDate.getMonth() + 1, 1, 0, 0, 0);
+        let cur = new Date(startCursor);
+        while (cur <= endLimit && buckets.length < 24) {
+          const bStart = new Date(cur.getFullYear(), cur.getMonth(), 1, 0, 0, 0);
+          const bEnd = new Date(cur.getFullYear(), cur.getMonth() + 1, 0, 23, 59, 59);
+          const isCur = today.getFullYear() === bStart.getFullYear() && today.getMonth() === bStart.getMonth();
+          buckets.push({
+            start: bStart,
+            end: bEnd,
+            label: `${monthNames[bStart.getMonth()]}/${String(bStart.getFullYear()).slice(-2)}`,
+            isCurrent: isCur
+          });
+          cur = new Date(cur.getFullYear(), cur.getMonth() + 1, 1, 0, 0, 0);
+        }
+      }
+
+      const rangeStartMs = buckets[0].start.getTime();
+      const rangeEndMs = buckets[buckets.length - 1].end.getTime();
+      const totalSpanMs = Math.max(1, rangeEndMs - rangeStartMs);
+
+      const todayPct = ((today.getTime() - rangeStartMs) / totalSpanMs) * 100;
+      const showTodayLine = todayPct >= 0 && todayPct <= 100;
+
+      function calcBarMetrics(sDate, eDate) {
+        const sMs = Math.max(rangeStartMs, sDate.getTime());
+        const eMs = Math.min(rangeEndMs, eDate.getTime());
+        const leftPct = Math.max(0, Math.min(98, ((sMs - rangeStartMs) / totalSpanMs) * 100));
+        const rawWidth = ((eMs - sMs) / totalSpanMs) * 100;
+        const widthPct = Math.max(2.4, Math.min(100 - leftPct, rawWidth));
+        return { leftPct: leftPct.toFixed(2), widthPct: widthPct.toFixed(2) };
+      }
+
+      const gridBgHTML = `
+        <div class="gantt-grid-lines" style="grid-template-columns:repeat(${buckets.length}, 1fr)">
+          ${buckets.map(b => `<div class="gantt-grid-cell ${b.isCurrent ? 'is-current-period' : ''}"></div>`).join('')}
+        </div>
+        ${showTodayLine ? `<div class="gantt-today-marker" style="left:${todayPct.toFixed(2)}%" title="Hoje (${formatDateShort(today.toISOString().slice(0, 10))})"></div>` : ''}
+      `;
+
+      const rowsHTML = itemsData.map(({ proj, epicEntries, start, end, hasExplicitEnd }) => {
+        const isProjCollapsed = collapsedProjects.has(proj.id);
+        const isDone = proj.status === 'Concluído';
+        const st = getProjectStats(proj.id);
+        const pct = isDone ? 100 : st.pct;
+        const barColor = isDone ? '#1F6E43' : (proj.color || '#07384D');
+        const textColor = getTextColorForBg(barColor);
+        const pos = calcBarMetrics(start, end);
+        const dueLabel = proj.deadline ? formatDateShort(proj.deadline) : 'Sem prazo';
+        const isOverdue = !isDone && proj.deadline && parseIsoDateLocal(proj.deadline) < today;
+
+        const projRow = `
+          <tr class="gantt-row-project">
+            <td class="gantt-col-label" onclick="toggleProjectCollapse('${proj.id}')">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+                <div style="display:flex;align-items:center;gap:6px;min-width:0">
+                  <span class="chevron-icon" style="${isProjCollapsed ? 'transform:rotate(-90deg)' : ''}">▼</span>
+                  <span class="code-badge">${proj.code}</span>
+                  <span style="font-weight:700;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${proj.name}">${proj.name}</span>
+                </div>
+                <span class="t-micro" style="font-weight:700;flex-shrink:0;color:${isOverdue ? 'var(--amber)' : 'var(--muted)'}">${pct}%</span>
+              </div>
+            </td>
+            <td colspan="${buckets.length}" class="gantt-timeline-cell">
+              ${gridBgHTML}
+              <div class="gantt-bar gantt-bar--project"
+                   style="left:${pos.leftPct}%;width:${pos.widthPct}%;background:${barColor};color:${textColor};${!hasExplicitEnd ? 'border:1.5px dashed rgba(255,255,255,0.65);' : ''}"
+                   title="${proj.code} • ${proj.name} (${pct}% concluído • Previsão: ${dueLabel})"
+                   onclick="openProjectModal('${proj.id}')">
+                <div class="gantt-bar__progress" style="width:${pct}%"></div>
+                <span style="position:relative;z-index:1;overflow:hidden;text-overflow:ellipsis">${proj.code} • ${pct}% (${dueLabel})</span>
+              </div>
+            </td>
+          </tr>
+        `;
+
+        if (isProjCollapsed) return projRow;
+
+        const epicRows = epicEntries.map(({ epic, start: eStart, end: eEnd, hasExplicitEnd: eHasEnd }) => {
+          const isEpicDone = epic.status === 'Concluído';
+          const eSt = getEpicStats(epic.id);
+          const ePct = isEpicDone ? 100 : eSt.pct;
+          const eColor = isEpicDone ? '#1F6E43' : (epic.color || '#5ADCE8');
+          const eTextColor = getTextColorForBg(eColor);
+          const ePos = calcBarMetrics(eStart, eEnd);
+          const eDueLabel = epic.deadline ? formatDateShort(epic.deadline) : (proj.deadline ? formatDateShort(proj.deadline) : 'Sem prazo');
+          const eOverdue = !isEpicDone && epic.deadline && parseIsoDateLocal(epic.deadline) < today;
+
+          return `
+            <tr class="gantt-row-epic">
+              <td class="gantt-col-label" onclick="openEpicModal('${epic.id}')">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+                  <div style="display:flex;align-items:center;gap:6px;min-width:0">
+                    <span class="jira-dot" style="background:${eColor}"></span>
+                    <span style="font-family:var(--font-mono);font-size:10.5px;font-weight:700;color:var(--muted)">${epic.code}</span>
+                    <span style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${isEpicDone ? 'text-decoration:line-through;color:var(--muted);' : ''}" title="${epic.title}">${epic.title}</span>
+                  </div>
+                  <span class="t-micro" style="flex-shrink:0;color:${eOverdue ? 'var(--amber)' : 'var(--muted)'}">${ePct}%</span>
+                </div>
+              </td>
+              <td colspan="${buckets.length}" class="gantt-timeline-cell">
+                ${gridBgHTML}
+                <div class="gantt-bar gantt-bar--epic"
+                     style="left:${ePos.leftPct}%;width:${ePos.widthPct}%;background:${eColor};color:${eTextColor};${!eHasEnd ? 'opacity:0.85;' : ''}"
+                     title="${epic.code} • ${epic.title} (${ePct}% • Prazo: ${eDueLabel})"
+                     onclick="openEpicModal('${epic.id}')">
+                  <div class="gantt-bar__progress" style="width:${ePct}%"></div>
+                  <span style="position:relative;z-index:1;overflow:hidden;text-overflow:ellipsis">${epic.title} (${ePct}%)</span>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        return projRow + epicRows;
+      }).join('');
+
+      return `
+        <div class="gantt-shell">
+          <table class="gantt-table">
+            <thead class="gantt-thead">
+              <tr>
+                <th class="gantt-col-label">Projeto / Épico</th>
+                ${buckets.map(b => `<th class="${b.isCurrent ? 'is-current-period' : ''}">${b.label}</th>`).join('')}
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHTML}
+            </tbody>
+          </table>
+          <div class="gantt-legend">
+            <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+              <span><strong style="color:var(--amber)">│</strong> Linha laranja: <strong>Hoje</strong></span>
+              <span>■ Barra sólida: <strong>Prazo definido no projeto/épico</strong></span>
+              <span>┄ Barra tracejada: <strong>Janela estimada pelas tarefas</strong></span>
+            </div>
+            <span>Clique em uma barra para editar prazos e detalhes</span>
+          </div>
+        </div>
+      `;
+    }
+
     function renderCascadeView() {
       const filterProj = document.getElementById('cascade-project-filter')?.value || 'ALL';
       const filterStatusEl = document.getElementById('cascade-status-filter');
@@ -5310,6 +5741,11 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
 
       if (!projectsList.length) {
         container.innerHTML = `<div class="t-cap" style="text-align:center;padding:36px;background:var(--surface-subtle);border-radius:12px">Nenhum projeto encontrado para os filtros selecionados.</div>`;
+        return;
+      }
+
+      if (projectDisplayMode === 'gantt') {
+        container.innerHTML = renderProjectsGanttHTML(projectsList, q);
         return;
       }
 
@@ -6268,10 +6704,11 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       if (!title || !projectId) { showToast('Informe o projeto e o nome do épico.'); return; }
       if (!canEditInProject(projectId)) { showToast('Sem permissão de contribuição neste projeto.'); return; }
       const id = document.getElementById('epic-id').value;
+      const existingEpic = id ? getEpic(id) : null;
       const payload = {
         projectId, title,
         ownerId: document.getElementById('epic-owner').value,
-        status: 'Em andamento',
+        status: existingEpic ? (existingEpic.status || 'Em andamento') : 'Em andamento',
         color: document.getElementById('epic-color').value || '#5ADCE8',
         deadline: document.getElementById('epic-deadline').value,
         description: document.getElementById('epic-desc').value.trim()
@@ -6296,6 +6733,38 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       });
       populateSelectOptions();
       closeModal('epic-modal');
+      refreshCurrentView();
+    }
+
+    async function changeEpicStatus(epicId, newStatus) {
+      const idx = state.epics.findIndex(e => e.id === epicId);
+      if (idx < 0) return;
+      const epic = state.epics[idx];
+      if (!canEditInProject(epic.projectId)) {
+        showToast('Sem permissão de contribuição neste projeto.');
+        return;
+      }
+      epic.status = newStatus;
+
+      if (newStatus === 'Concluído') {
+        const openTasks = state.tasks.filter(t => t.epicId === epicId && t.status !== 'done');
+        if (openTasks.length > 0 && confirm(`O épico "${epic.code} • ${epic.title}" ainda possui ${openTasks.length} tarefa(s) em aberto. Deseja marcá-las como concluídas também (100%)?`)) {
+          for (const t of openTasks) {
+            t.status = 'done';
+            await safeDbUpsert('vulp_tasks', toDbTask(t));
+          }
+        }
+        collapsedEpics.add(epicId);
+      } else {
+        collapsedEpics.delete(epicId);
+      }
+
+      await safeDbUpsert('vulp_epics', {
+        id: epic.id, code: epic.code, project_id: epic.projectId, title: epic.title,
+        owner_id: epic.ownerId || null, status: epic.status, color: epic.color || '#5ADCE8',
+        deadline: epic.deadline || null, description: epic.description || ''
+      });
+      showToast(newStatus === 'Concluído' ? `Épico ${epic.code} concluído!` : `Épico ${epic.code} reaberto.`);
       refreshCurrentView();
     }
 
