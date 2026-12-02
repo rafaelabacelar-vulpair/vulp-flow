@@ -5618,7 +5618,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
         <div class="gantt-grid-lines" style="grid-template-columns:repeat(${buckets.length}, 1fr)">
           ${buckets.map(b => `<div class="gantt-grid-cell ${b.isCurrent ? 'is-current-period' : ''}"></div>`).join('')}
         </div>
-        ${showTodayLine ? `<div class="gantt-today-marker" style="left:${todayPct.toFixed(2)}%" title="Hoje (${formatDateShort(today.toISOString().slice(0, 10))})"></div>` : ''}
+        ${showTodayLine ? `<div class="gantt-today-marker" style="left:${todayPct.toFixed(2)}%" title="Hoje (${formatShortDateBR(today.toISOString().slice(0, 10))})"></div>` : ''}
       `;
 
       const rowsHTML = itemsData.map(({ proj, epicEntries, start, end, hasExplicitEnd }) => {
@@ -5629,7 +5629,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
         const barColor = isDone ? '#1F6E43' : (proj.color || '#07384D');
         const textColor = getTextColorForBg(barColor);
         const pos = calcBarMetrics(start, end);
-        const dueLabel = proj.deadline ? formatDateShort(proj.deadline) : 'Sem prazo';
+        const dueLabel = proj.deadline ? formatShortDateBR(proj.deadline) : 'Sem prazo';
         const isOverdue = !isDone && proj.deadline && parseIsoDateLocal(proj.deadline) < today;
 
         const projRow = `
@@ -5666,7 +5666,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
           const eColor = isEpicDone ? '#1F6E43' : (epic.color || '#5ADCE8');
           const eTextColor = getTextColorForBg(eColor);
           const ePos = calcBarMetrics(eStart, eEnd);
-          const eDueLabel = epic.deadline ? formatDateShort(epic.deadline) : (proj.deadline ? formatDateShort(proj.deadline) : 'Sem prazo');
+          const eDueLabel = epic.deadline ? formatShortDateBR(epic.deadline) : (proj.deadline ? formatShortDateBR(proj.deadline) : 'Sem prazo');
           const eOverdue = !isEpicDone && epic.deadline && parseIsoDateLocal(epic.deadline) < today;
 
           return `
@@ -5700,7 +5700,11 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
 
       return `
         <div class="gantt-shell">
-          <table class="gantt-table">
+          <table class="gantt-table" style="min-width:${Math.max(960, 310 + buckets.length * 78)}px">
+            <colgroup>
+              <col style="width:310px" />
+              ${buckets.map(() => `<col />`).join('')}
+            </colgroup>
             <thead class="gantt-thead">
               <tr>
                 <th class="gantt-col-label">Projeto / Épico</th>
