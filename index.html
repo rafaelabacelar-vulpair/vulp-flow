@@ -2310,13 +2310,14 @@
               </select>
               <select id="wiki-type-filter" class="filter-select" onchange="activeGlobalDocId = null; renderGlobalWiki()">
                 <option value="ALL">Tipo: Todos</option>
-                <option value="page">Páginas</option>
+                <option value="page">Páginas & Markdown</option>
+                <option value="html">Páginas HTML</option>
                 <option value="link">Planilhas & Links</option>
               </select>
             </div>
             <div style="display:flex;gap:6px;align-items:center">
               <input type="file" id="conf-image-upload-input" accept="image/*" style="position:fixed;left:-9999px;opacity:0" onchange="handleConfluenceImageUpload(event)" />
-              <input type="file" id="md-file-upload-input" accept=".md,.markdown,.txt,.html" multiple style="position:fixed;left:-9999px;opacity:0" onchange="handleMarkdownFileUpload(event)" />
+              <input type="file" id="md-file-upload-input" accept=".html,.htm,.md,.markdown,.txt" multiple style="position:fixed;left:-9999px;opacity:0" onchange="handleMarkdownFileUpload(event)" />
               <button type="button" class="btn btn--xs btn--ghost" onclick="toggleAllDocProjectBlocks(true)">Expandir tudo</button>
               <button type="button" class="btn btn--xs btn--ghost" onclick="toggleAllDocProjectBlocks(false)">Recolher tudo</button>
             </div>
@@ -2802,11 +2803,17 @@
        MODAL: IMPORTAR ARQUIVO MARKDOWN VINCULADO A PROJETO
        ========================================================================== -->
   <div class="modal-backdrop modal-backdrop--top" id="import-doc-modal">
-    <div class="modal-panel" style="max-width:480px">
+    <div class="modal-panel" style="max-width:500px">
       <div style="display:flex;justify-content:space-between;align-items:center">
-        <h3 class="t-h2">Importar documento no projeto</h3>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="code-badge">HTML / MD / TXT</span>
+          <h3 class="t-h2">Subir arquivo no projeto</h3>
+        </div>
         <button class="icon-btn" onclick="closeModal('import-doc-modal')"><svg class="va-icon" width="16" height="16"><use href="#va-close"/></svg></button>
       </div>
+      <p class="t-cap" style="margin:0">
+        Arquivos <strong>.html / .htm</strong> abrem em quadro isolado preservando 100% do layout, estilos e interatividade sem afetar a tela. Arquivos <strong>.md / .txt</strong> viram páginas editáveis.
+      </p>
       <div class="field">
         <label class="field__label">Projeto vinculado (obrigatório)</label>
         <select id="import-doc-project-select" class="field__input"></select>
@@ -2814,7 +2821,7 @@
       <div id="import-doc-names-container" style="display:flex;flex-direction:column;gap:10px"></div>
       <div class="modal-footer">
         <button type="button" class="btn btn--sm btn--secondary" onclick="cancelImportDocFiles()">Cancelar</button>
-        <button type="button" class="btn btn--sm btn--primary" onclick="confirmImportDocFiles()">Importar no projeto</button>
+        <button type="button" class="btn btn--sm btn--primary" onclick="confirmImportDocFiles()">Salvar no projeto</button>
       </div>
     </div>
   </div>
@@ -2914,7 +2921,7 @@
       <input type="hidden" id="upload-version-doc-id" />
       <div class="field">
         <label class="field__label">Arquivo atualizado (.md, .txt ou .html)</label>
-        <input type="file" id="upload-version-file-input" class="field__input" style="padding:6px 10px;height:auto" accept=".md,.markdown,.txt,.html" />
+        <input type="file" id="upload-version-file-input" class="field__input" style="padding:6px 10px;height:auto" accept=".html,.htm,.md,.markdown,.txt" />
       </div>
       <div class="field">
         <label class="field__label">Nota da versão (opcional — o que mudou?)</label>
@@ -3630,7 +3637,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
         id: doc.id,
         project_id: doc.projectId || null,
         title: doc.title,
-        doc_type: doc.docType === 'link' ? 'link' : 'page',
+        doc_type: (doc.docType === 'link' || doc.docType === 'html') ? doc.docType : 'page',
         external_url: doc.externalUrl || '',
         embed_enabled: doc.embedEnabled !== false,
         content: doc.content || '',
@@ -3782,7 +3789,10 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       });
       const fallbackProjId = st.projects[0]?.id || '';
       st.docs.forEach(d => {
-        if (d.docType !== 'link') d.docType = 'page';
+        const looksFullHtml = typeof d.content === 'string' && /<!doctype\s+html|<html[\s>]|<style[\s>]|<head[\s>]|<body[\s>]/i.test(d.content);
+        if (d.docType !== 'link' && d.docType !== 'html') {
+          d.docType = looksFullHtml ? 'html' : 'page';
+        }
         if (typeof d.externalUrl !== 'string') d.externalUrl = '';
         if (typeof d.embedEnabled !== 'boolean') d.embedEnabled = true;
         if (!Array.isArray(d.comments)) {
@@ -3796,7 +3806,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
         if ((!d.projectId || !st.projects.some(p => p.id === d.projectId)) && fallbackProjId) {
           d.projectId = fallbackProjId;
         }
-        if (typeof convertLegacyMarkdownToHtml === 'function' && d.content) {
+        if (d.docType === 'page' && typeof convertLegacyMarkdownToHtml === 'function' && d.content) {
           d.content = convertLegacyMarkdownToHtml(d.content, d.title);
         }
       });
@@ -4397,9 +4407,11 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
         const dbComments = r.comments !== undefined ? parseDocComments(r.comments) : (localDoc?.comments || []);
         const dbVersions = r.versions !== undefined ? parseDocVersions(r.versions) : (localDoc?.versions || []);
         const resolvedUrl = r.external_url !== undefined ? (r.external_url || '') : (localDoc?.externalUrl || '');
+        const rawContentStr = String(r.content || '');
+        const hasFullHtmlDoc = /<!doctype\s+html|<html[\s>]|<style[\s>]|<head[\s>]|<body[\s>]/i.test(rawContentStr);
         const resolvedType = r.doc_type !== undefined
-          ? (r.doc_type === 'link' ? 'link' : 'page')
-          : (localDoc?.docType === 'link' || Boolean(resolvedUrl) ? 'link' : 'page');
+          ? ((r.doc_type === 'link' || r.doc_type === 'html') ? r.doc_type : (hasFullHtmlDoc ? 'html' : 'page'))
+          : (localDoc?.docType === 'link' || Boolean(resolvedUrl) ? 'link' : (localDoc?.docType === 'html' || hasFullHtmlDoc ? 'html' : 'page'));
         const resolvedEmbed = r.embed_enabled !== undefined && r.embed_enabled !== null
           ? Boolean(r.embed_enabled)
           : (localDoc?.embedEnabled !== undefined ? localDoc.embedEnabled : true);
@@ -4713,13 +4725,8 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       } else if (view === 'docs') {
         box.innerHTML = `
           <button type="button" class="btn btn--sm btn--primary" onclick="openNewDocModal()">+ Nova página</button>
-          <div class="card-menu-wrap">
-            <button type="button" class="btn btn--sm btn--secondary" onclick="toggleCardDropdownMenu('docs-topbar-more', event)">+ Mais ▾</button>
-            <div class="card-menu-dropdown" id="docs-topbar-more" style="min-width:175px">
-              <button type="button" class="card-menu-item" onclick="openNewLinkDocModal()">+ Link / Planilha</button>
-              <button type="button" class="card-menu-item" onclick="triggerDocFileUpload()">Importar arquivo (.md)</button>
-            </div>
-          </div>
+          <button type="button" class="btn btn--sm btn--secondary" onclick="triggerDocFileUpload()">Subir arquivo (.html / .md)</button>
+          <button type="button" class="btn btn--sm btn--secondary" onclick="openNewLinkDocModal()">+ Link / Planilha</button>
         `;
       } else if (view === 'team') {
         box.innerHTML = isAdmin() ? `
@@ -7488,10 +7495,24 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       renderGlobalWiki();
     }
 
+    function extractCleanTextFromHtml(htmlStr) {
+      const raw = String(htmlStr || '');
+      try {
+        const parser = new DOMParser();
+        const parsed = parser.parseFromString(raw, 'text/html');
+        parsed.querySelectorAll('style, script, head, title, meta, link').forEach(el => el.remove());
+        const bodyEl = parsed.body || parsed.documentElement;
+        return (bodyEl?.textContent || '').replace(/\s+/g, ' ').trim();
+      } catch (e) {
+        return raw.replace(/<style[\s\S]*?<\/style>/gi, '').replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      }
+    }
+
     function renderDocSummaryCardHTML(d, admin) {
-      const cleanTitle = d.title.replace(/\.(md|markdown|txt|html)$/i, '');
+      const cleanTitle = d.title.replace(/\.(md|markdown|txt|html|htm)$/i, '');
       const dVer = getDocCurrentVersionNumber(d);
       const dIsLink = d.docType === 'link';
+      const dIsHtml = d.docType === 'html';
       const dProvider = dIsLink ? getExternalLinkProviderInfo(d.externalUrl) : null;
       const author = getMember(d.authorId);
       const commentsCount = (d.comments || []).length;
@@ -7501,17 +7522,18 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       if (dIsLink) {
         previewSnippet = d.content ? escapeHtmlText(d.content) : '';
       } else {
-        const tmp = document.createElement('div');
-        tmp.innerHTML = d.content || '';
-        const plain = (tmp.textContent || tmp.innerText || '').replace(/\s+/g, ' ').trim();
+        const plain = extractCleanTextFromHtml(d.content || '');
         previewSnippet = escapeHtmlText(plain.slice(0, 110) + (plain.length > 110 ? '...' : ''));
       }
+
+      const badgeLabel = dIsLink ? dProvider.badge : (dIsHtml ? 'HTML' : 'PÁGINA');
+      const badgeClass = (dIsLink || dIsHtml) ? '' : 'code-badge--subtle';
 
       return `
         <div class="doc-item-card" onclick="openDocumentReader('${d.id}')">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
             <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1">
-              <span class="code-badge ${dIsLink ? '' : 'code-badge--subtle'}" style="font-size:10px">${dIsLink ? dProvider.badge : 'PÁGINA'}</span>
+              <span class="code-badge ${badgeClass}" style="font-size:10px">${badgeLabel}</span>
               <div class="t-h3" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtmlText(cleanTitle)}</div>
             </div>
             <span class="t-micro" style="font-family:var(--font-mono);flex-shrink:0">v${dVer}</span>
@@ -7600,8 +7622,9 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
               <p class="t-cap" style="margin:0;max-width:420px">Crie uma página de documentação ou vincule uma planilha do Google Sheets a um projeto.</p>
               ${canEdit() ? `
                 <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
-                  <button type="button" class="btn btn--sm btn--secondary" onclick="openNewLinkDocModal()">+ Link / Planilha</button>
                   <button type="button" class="btn btn--sm btn--primary" onclick="openNewDocModal()">+ Nova página</button>
+                  <button type="button" class="btn btn--sm btn--secondary" onclick="triggerDocFileUpload()">Subir arquivo (.html / .md)</button>
+                  <button type="button" class="btn btn--sm btn--secondary" onclick="openNewLinkDocModal()">+ Link / Planilha</button>
                 </div>
               ` : ''}
             </div>
@@ -7629,7 +7652,8 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
 
                 <div style="display:flex;align-items:center;gap:6px" onclick="event.stopPropagation()">
                   ${editableProj ? `
-                    <button type="button" class="btn btn--xs btn--ghost" onclick="openNewLinkDocModal('${proj.id}')">+ Link</button>
+                    <button type="button" class="btn btn--xs btn--ghost" onclick="openNewLinkDocModal('${proj.id}')">+ Link / Planilha</button>
+                    <button type="button" class="btn btn--xs btn--ghost" onclick="triggerDocFileUploadForProject('${proj.id}')">Subir arquivo</button>
                     <button type="button" class="btn btn--xs btn--soft" onclick="openNewDocModal('${proj.id}')">+ Página</button>
                   ` : ''}
                 </div>
@@ -7672,22 +7696,27 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       if (filterBarEl) filterBarEl.style.display = 'none';
       const editable = canEditInProject(doc.projectId);
       const visProjects = getEditableProjectsForCurrentUser();
+      const isLinkDoc = doc.docType === 'link';
+      const isHtmlDoc = doc.docType === 'html';
       let bodyHtml = '';
       if (!Array.isArray(doc.versions)) doc.versions = parseDocVersions(doc.versions);
       doc.currentVersion = getDocCurrentVersionNumber(doc);
-      bodyHtml = convertLegacyMarkdownToHtml(doc.content, doc.title);
-      if (bodyHtml !== doc.content) {
-        doc.content = bodyHtml;
-        saveLocalCache();
-        if (sbConnected) {
-          safeDbUpsert('vulp_docs', toDbDoc(doc));
+      if (isHtmlDoc) {
+        bodyHtml = doc.content || '';
+      } else {
+        bodyHtml = convertLegacyMarkdownToHtml(doc.content, doc.title);
+        if (bodyHtml !== doc.content) {
+          doc.content = bodyHtml;
+          saveLocalCache();
+          if (sbConnected) {
+            safeDbUpsert('vulp_docs', toDbDoc(doc));
+          }
         }
       }
       const authorName = getMember(doc.authorId).name;
       const docVersions = parseDocVersions(doc.versions);
       const docVerNum = getDocCurrentVersionNumber(doc);
       const totalVersionsCount = docVersions.length + 1;
-      const isLinkDoc = doc.docType === 'link';
       const linkInfo = isLinkDoc ? getExternalLinkProviderInfo(doc.externalUrl) : null;
       const embedUrl = isLinkDoc ? buildEmbeddableUrl(doc.externalUrl) : '';
 
@@ -7718,9 +7747,12 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
               </div>
 
               <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-                ${!isLinkDoc && editable ? `<span class="t-micro" id="conf-save-status">Salvo</span>` : ''}
+                ${!isLinkDoc && !isHtmlDoc && editable ? `<span class="t-micro" id="conf-save-status">Salvo</span>` : ''}
                 ${isLinkDoc ? `
                   <a href="${escapeHtmlText(doc.externalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn--sm btn--primary">${linkInfo.actionLabel}</a>
+                ` : ''}
+                ${isHtmlDoc ? `
+                  <button type="button" class="btn btn--sm btn--secondary" onclick="openHtmlDocInNewTab('${doc.id}')">Abrir em nova aba ↗</button>
                 ` : ''}
 
                 <div class="card-menu-wrap">
@@ -7730,7 +7762,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
                     ${(isLinkDoc && editable) ? `<button type="button" class="card-menu-item" onclick="openUpdateLinkVersionModal('${doc.id}')">Atualizar link / v${docVerNum + 1}</button>` : ''}
                     ${(!isLinkDoc && editable) ? `<button type="button" class="card-menu-item" onclick="openUploadNewVersionModal('${doc.id}')">Subir nova versão</button>` : ''}
                     <button type="button" class="card-menu-item" onclick="openDocVersionsModal('${doc.id}')">Histórico (${totalVersionsCount} ${totalVersionsCount === 1 ? 'versão' : 'versões'})</button>
-                    ${!isLinkDoc ? `<button type="button" class="card-menu-item" onclick="downloadDocHtml('${doc.id}')">Exportar HTML</button>` : ''}
+                    ${!isLinkDoc ? `<button type="button" class="card-menu-item" onclick="downloadDocHtml('${doc.id}')">${isHtmlDoc ? 'Baixar arquivo HTML' : 'Exportar HTML'}</button>` : ''}
                     ${admin ? `
                       <div class="card-menu-sep"></div>
                       <button type="button" class="card-menu-item card-menu-item--danger" onclick="deleteMarkdownDoc('${doc.id}')">Excluir documento</button>
@@ -7740,7 +7772,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
               </div>
             </div>
 
-            ${!isLinkDoc && editable ? `
+            ${!isLinkDoc && !isHtmlDoc && editable ? `
               <div class="conf-toolbar" onmousedown="if(event.target.tagName==='BUTTON') event.preventDefault()">
                 <button type="button" class="conf-tool-btn" onclick="execConfBlock('H1')" title="Título 1">H1</button>
                 <button type="button" class="conf-tool-btn" onclick="execConfBlock('H2')" title="Título 2">H2</button>
@@ -7771,18 +7803,35 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
                   </select>
                 ` : `<span class="jira-label jira-label--project">${getProject(doc.projectId) ? getProject(doc.projectId).code + ' • ' + getProject(doc.projectId).name : 'Sem projeto'}</span>`}
                 ${isLinkDoc ? `<span class="code-badge" style="font-size:10px">${linkInfo.badge}</span>` : ''}
+                ${isHtmlDoc ? `<span class="code-badge" style="font-size:10px">HTML</span>` : ''}
                 <span class="doc-version-badge">v${docVerNum}</span>
                 <span class="t-micro">Por <strong>${authorName}</strong> • ${doc.updatedAt}</span>
               </div>
 
               <div style="min-width:0">
                 ${editable
-                  ? `<input type="text" class="conf-title-input" value="${escapeHtmlText(doc.title.replace(/\.(md|markdown|txt|html)$/i, ''))}" onchange="updateDocTitle('${doc.id}', this.value)" />`
-                  : `<h1 class="t-h1" style="font-size:24px;line-height:32px">${escapeHtmlText(doc.title.replace(/\.(md|markdown|txt|html)$/i, ''))}</h1>`}
+                  ? `<input type="text" class="conf-title-input" value="${escapeHtmlText(doc.title.replace(/\.(md|markdown|txt|html|htm)$/i, ''))}" onchange="updateDocTitle('${doc.id}', this.value)" />`
+                  : `<h1 class="t-h1" style="font-size:24px;line-height:32px">${escapeHtmlText(doc.title.replace(/\.(md|markdown|txt|html|htm)$/i, ''))}</h1>`}
               </div>
             </div>
 
-            ${isLinkDoc ? `
+            ${isHtmlDoc ? `
+              <div style="padding:18px 28px 28px;background:var(--surface-subtle)">
+                <div style="border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--white);overflow:hidden;box-shadow:var(--shadow-xs)">
+                  <div style="padding:8px 14px;background:var(--mint-page);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                    <span class="t-micro" style="color:var(--navy)"><strong>Página HTML renderizada em quadro isolado</strong> (preserva estilos e interatividade originais)</span>
+                    <div style="display:flex;align-items:center;gap:8px">
+                      ${editable ? `<button type="button" class="btn btn--xs btn--soft" onclick="openUploadNewVersionModal('${doc.id}')">Subir nova versão HTML</button>` : ''}
+                      <button type="button" class="btn btn--xs btn--secondary" onclick="openHtmlDocInNewTab('${doc.id}')">Tela cheia ↗</button>
+                    </div>
+                  </div>
+                  <iframe id="html-doc-iframe-${doc.id}"
+                          style="width:100%;min-height:640px;height:680px;border:none;display:block;background:#FFFFFF"
+                          sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+                          onload="autoResizeHtmlDocIframe(this)"></iframe>
+                </div>
+              </div>
+            ` : isLinkDoc ? `
               <div class="external-doc-strip" id="ext-open-banner-${doc.id}">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
                   <div style="min-width:220px;flex:1">
@@ -7895,9 +7944,34 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
           </div>
         </div>
       `;
+      if (isHtmlDoc && doc) {
+        const htmlIfr = document.getElementById('html-doc-iframe-' + doc.id);
+        if (htmlIfr) {
+          htmlIfr.srcdoc = doc.content || '';
+        }
+      }
       if (isLinkDoc && doc && doc.embedEnabled !== false && embedUrl) {
         scheduleExternalIframeWatchdog(doc.id);
       }
+    }
+
+    function autoResizeHtmlDocIframe(ifr) {
+      try {
+        const doc = ifr.contentDocument || (ifr.contentWindow && ifr.contentWindow.document);
+        if (!doc) return;
+        const bodyH = doc.body ? doc.body.scrollHeight : 0;
+        const docH = doc.documentElement ? doc.documentElement.scrollHeight : 0;
+        const targetH = Math.max(520, Math.min(2600, Math.max(bodyH, docH) + 32));
+        ifr.style.height = targetH + 'px';
+      } catch (e) {}
+    }
+
+    function openHtmlDocInNewTab(docId) {
+      const doc = state.docs.find(d => d.id === docId);
+      if (!doc) return;
+      const blob = new Blob([doc.content || ''], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank', 'noopener');
     }
     function execConfCmd(cmd, value = null) {
       if (!guardEditorAction()) return;
@@ -8180,6 +8254,15 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       showToast('Comentário excluído.');
     }
 
+    let preselectedUploadProjectId = null;
+
+    function triggerDocFileUploadForProject(projectId) {
+      if (!guardEditorAction()) return;
+      preselectedUploadProjectId = projectId || null;
+      const inp = document.getElementById('md-file-upload-input');
+      if (inp) inp.click();
+    }
+
     async function handleMarkdownFileUpload(event) {
       if (!guardEditorAction()) return;
       const files = Array.from(event.target.files || []);
@@ -8187,22 +8270,28 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       if (!files.length) return;
       const visProjects = getVisibleProjectsForCurrentUser();
       if (!visProjects.length) {
-        showToast('Crie um projeto antes de importar um documento.');
+        showToast('Crie um projeto antes de subir um arquivo.');
         return;
       }
       pendingImportDocFiles = files;
       const sel = document.getElementById('import-doc-project-select');
       sel.innerHTML = visProjects.map(p => `<option value="${p.id}">${p.code} • ${p.name}</option>`).join('');
       const filterProj = document.getElementById('wiki-project-filter')?.value;
-      sel.value = (filterProj && filterProj !== 'ALL') ? filterProj : visProjects[0].id;
+      const chosenDefaultProj = preselectedUploadProjectId || ((filterProj && filterProj !== 'ALL') ? filterProj : visProjects[0].id);
+      preselectedUploadProjectId = null;
+      sel.value = chosenDefaultProj;
 
       const namesContainer = document.getElementById('import-doc-names-container');
-      namesContainer.innerHTML = files.map((_, idx) => `
-        <div class="field">
-          <label class="field__label">${files.length === 1 ? 'Nome do documento (como vai aparecer)' : `Nome do documento ${idx + 1} (como vai aparecer)`}</label>
-          <input type="text" class="field__input import-doc-custom-name" data-idx="${idx}" value="" placeholder="Digite o nome de exibição do documento..." />
-        </div>
-      `).join('');
+      namesContainer.innerHTML = files.map((f, idx) => {
+        const defaultName = f.name.replace(/\.(html|htm|md|markdown|txt)$/i, '');
+        const isHtmlExt = /\.(html|htm)$/i.test(f.name);
+        return `
+          <div class="field">
+            <label class="field__label">${files.length === 1 ? 'Nome do documento' : `Nome do documento ${idx + 1}`} <span style="font-weight:400;text-transform:none">(${isHtmlExt ? 'HTML isolado' : 'Markdown / Texto'})</span></label>
+            <input type="text" class="field__input import-doc-custom-name" data-idx="${idx}" value="${escapeHtmlText(defaultName)}" placeholder="Digite o nome de exibição do documento..." />
+          </div>
+        `;
+      }).join('');
 
       document.getElementById('import-doc-modal').classList.add('is-open');
     }
@@ -8210,6 +8299,11 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
     function cancelImportDocFiles() {
       pendingImportDocFiles = [];
       closeModal('import-doc-modal');
+    }
+
+    function isHtmlFileOrFullDocument(fileName, rawContent) {
+      if (/\.(html|htm)$/i.test(String(fileName || ''))) return true;
+      return /<!doctype\s+html|<html[\s>]|<style[\s>]|<head[\s>]|<body[\s>]/i.test(String(rawContent || ''));
     }
 
     async function confirmImportDocFiles() {
@@ -8236,15 +8330,17 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
         const file = files[i];
         const text = await readFileAsText(file);
         const chosenTitle = customNames[i];
-        const htmlBody = convertLegacyMarkdownToHtml(text, chosenTitle);
+        const isHtmlDoc = isHtmlFileOrFullDocument(file.name, text);
+        const storedContent = isHtmlDoc ? text : convertLegacyMarkdownToHtml(text, chosenTitle);
         const newDoc = {
           id: 'd_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
           projectId: targetProj,
           title: chosenTitle,
+          docType: isHtmlDoc ? 'html' : 'page',
           comments: [],
           updatedAt: today,
           authorId: currentSession?.userId || 'u_rafaela',
-          content: htmlBody
+          content: storedContent
         };
         state.docs.unshift(newDoc);
         activeGlobalDocId = newDoc.id;
@@ -8323,17 +8419,19 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
 
       const note = document.getElementById('upload-version-note-input').value.trim();
       const rawText = await readFileAsText(file);
-      const newHtmlBody = convertLegacyMarkdownToHtml(rawText, doc.title);
+      const isHtmlDoc = doc.docType === 'html' || isHtmlFileOrFullDocument(file.name, rawText);
+      const newHtmlBody = isHtmlDoc ? rawText : convertLegacyMarkdownToHtml(rawText, doc.title);
 
       if (!Array.isArray(doc.versions)) doc.versions = parseDocVersions(doc.versions);
       const prevVerNum = getDocCurrentVersionNumber(doc);
       const editorEl = document.getElementById('conf-editor-body');
-      const currentSnapshotContent = (editorEl && activeGlobalDocId === doc.id) ? editorEl.innerHTML : (doc.content || '');
+      const currentSnapshotContent = (editorEl && activeGlobalDocId === doc.id && doc.docType !== 'html') ? editorEl.innerHTML : (doc.content || '');
 
       doc.versions.unshift({
         id: 'ver_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
         version: prevVerNum,
         title: doc.title,
+        docType: doc.docType || 'page',
         content: currentSnapshotContent,
         note: note || `Versão anterior (v${prevVerNum}) arquivada ao subir "${file.name}"`,
         authorId: doc.authorId || currentSession?.userId || 'u_rafaela',
@@ -8343,6 +8441,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
 
       const nextVerNum = prevVerNum + 1;
       doc.currentVersion = nextVerNum;
+      if (isHtmlDoc) doc.docType = 'html';
       doc.content = newHtmlBody;
       doc.authorId = currentSession?.userId || doc.authorId || 'u_rafaela';
       doc.updatedAt = new Date().toISOString().split('T')[0];
@@ -8457,6 +8556,11 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
             ${selected.content ? `<p style="margin:0;font-size:13px">${escapeHtmlText(selected.content)}</p>` : ''}
           </div>
         `;
+      } else if (selected.docType === 'html' || isHtmlFileOrFullDocument(selected.title, selected.content)) {
+        const previewBox = document.getElementById('doc-versions-preview-content');
+        previewBox.innerHTML = `<iframe style="width:100%;height:320px;border:none;border-radius:6px;background:#fff" sandbox="allow-scripts allow-same-origin"></iframe>`;
+        const pIfr = previewBox.querySelector('iframe');
+        if (pIfr) pIfr.srcdoc = selected.content || '';
       } else {
         document.getElementById('doc-versions-preview-content').innerHTML =
           convertLegacyMarkdownToHtml(selected.content, selected.title);
@@ -8681,7 +8785,9 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
     function downloadDocHtml(docId) {
       const doc = state.docs.find(d => d.id === docId);
       if (!doc) return;
-      const fullHtml = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>${doc.title}</title><style>body{font-family:Arial,sans-serif;color:#07384D;max-width:860px;margin:40px auto;padding:0 20px;line-height:1.6}img{max-width:100%;border-radius:8px}table{width:100%;border-collapse:collapse}th{background:#07384D;color:#fff;padding:8px}td{border:1px solid #D4E8ED;padding:8px}.conf-callout{background:#E6F8FA;border-left:4px solid #DCEB15;padding:12px;margin:12px 0}</style></head><body><h1>${doc.title}</h1>${convertLegacyMarkdownToHtml(doc.content)}</body></html>`;
+      const fullHtml = doc.docType === 'html'
+        ? (doc.content || '')
+        : `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>${doc.title}</title><style>body{font-family:Arial,sans-serif;color:#07384D;max-width:860px;margin:40px auto;padding:0 20px;line-height:1.6}img{max-width:100%;border-radius:8px}table{width:100%;border-collapse:collapse}th{background:#07384D;color:#fff;padding:8px}td{border:1px solid #D4E8ED;padding:8px}.conf-callout{background:#E6F8FA;border-left:4px solid #DCEB15;padding:12px;margin:12px 0}</style></head><body><h1>${doc.title}</h1>${convertLegacyMarkdownToHtml(doc.content)}</body></html>`;
       const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
