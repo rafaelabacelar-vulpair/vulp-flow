@@ -2635,6 +2635,67 @@
   </div>
 
   <!-- ==========================================================================
+       MODAL: IMPORTAÇÃO EM MASSA DE TAREFAS (SOMENTE TAREFAS)
+       ========================================================================== -->
+  <div class="modal-backdrop" id="bulk-task-modal">
+    <div class="modal-panel" style="max-width:720px">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="code-badge">IMPORTAR LOTE</span>
+          <h3 class="t-h2">Subir tarefas pontuais em massa</h3>
+        </div>
+        <button class="icon-btn" onclick="closeModal('bulk-task-modal')" title="Fechar">
+          <svg class="va-icon" width="16" height="16"><use href="#va-close"/></svg>
+        </button>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr 140px;gap:10px">
+        <div class="field">
+          <label class="field__label">Projeto de destino</label>
+          <select id="bulk-task-project" class="field__input" onchange="onBulkProjectChange()"></select>
+        </div>
+        <div class="field">
+          <label class="field__label">Épico existente (opcional)</label>
+          <select id="bulk-task-epic" class="field__input" onchange="previewBulkTasks()">
+            <option value="">Sem épico (direto no projeto)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="field__label">Prioridade</label>
+          <select id="bulk-task-priority" class="field__input" onchange="previewBulkTasks()">
+            <option value="Alta" selected>Alta</option>
+            <option value="Média">Média</option>
+            <option value="Baixa">Baixa</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field__label">Cole o roteiro de tarefas abaixo</label>
+        <textarea id="bulk-task-raw" class="field__input" rows="9" style="font-family:var(--font-mono);font-size:12px"
+          placeholder="Até 09/12: decisões e cadastro&#10;1. Definir o produto do Bimer com a Fiscal&#10;Descrição detalhada...&#10;Envolvidos: Kelly, responsável pelo Bimer · Prazo: 09/12"
+          oninput="previewBulkTasks()"></textarea>
+      </div>
+
+      <!-- Pré-visualização antes de gravar -->
+      <div class="modal-section-box" style="max-height:230px;overflow-y:auto">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <span class="field__label" style="margin:0;color:var(--navy)" id="bulk-preview-count">0 tarefas identificadas</span>
+          <span class="t-micro">Nenhum épico novo será criado</span>
+        </div>
+        <div id="bulk-preview-list" style="display:flex;flex-direction:column;gap:6px"></div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn--sm btn--secondary" onclick="closeModal('bulk-task-modal')">Cancelar</button>
+        <button type="button" class="btn btn--sm btn--primary" id="bulk-import-submit-btn" onclick="executeBulkTaskImport()" disabled>
+          Criar tarefas no projeto
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
        MODAL: PROJETO
        ========================================================================== -->
   <div class="modal-backdrop" id="project-modal">
@@ -4715,6 +4776,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       if (view === 'tasks') {
         box.innerHTML = `
           <button type="button" class="btn btn--sm btn--primary" onclick="openTaskModal(null)">+ Nova tarefa</button>
+          <button type="button" class="btn btn--sm btn--secondary" onclick="openBulkTaskModal()">Importar em lote</button>
           <button type="button" class="btn btn--sm btn--secondary non-guest-only" onclick="openStatusesModal()" title="Configurar colunas do Kanban">Fases</button>
         `;
       } else if (view === 'projects') {
@@ -9396,6 +9458,234 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
     window.addEventListener('beforeunload', () => {
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     });
+
+    /* ==========================================================================
+       IMPORTAÇÃO EM MASSA DE TAREFAS PONTUAIS (SOMENTE TAREFAS, SEM NOVOS ÉPICOS)
+       ========================================================================== */
+    let parsedBulkBatch = [];
+
+    function openBulkTaskModal() {
+      if (!guardEditorAction()) return;
+      const projSelect = document.getElementById('bulk-task-project');
+      const editableProjs = getEditableProjectsForCurrentUser();
+      if (!editableProjs.length) {
+        showToast('Nenhum projeto editável disponível.');
+        return;
+      }
+      projSelect.innerHTML = editableProjs.map(p => `<option value="${p.id}">${p.code} • ${p.name}</option>`).join('');
+      const currentFilterProj = document.getElementById('filter-project')?.value;
+      if (currentFilterProj && currentFilterProj !== 'ALL' && currentFilterProj !== 'NONE' && editableProjs.some(p => p.id === currentFilterProj)) {
+        projSelect.value = currentFilterProj;
+      }
+      document.getElementById('bulk-task-raw').value = '';
+      parsedBulkBatch = [];
+      onBulkProjectChange();
+      document.getElementById('bulk-task-modal').classList.add('is-open');
+    }
+
+    function onBulkProjectChange() {
+      const projectId = document.getElementById('bulk-task-project').value;
+      const epicSelect = document.getElementById('bulk-task-epic');
+      const projectEpics = state.epics.filter(e => e.projectId === projectId);
+      epicSelect.innerHTML = `<option value="">Sem épico (direto no projeto)</option>` +
+        projectEpics.map(e => `<option value="${e.id}">${e.code} • ${e.title}</option>`).join('');
+      previewBulkTasks();
+    }
+
+    function parseBulkDateToken(prazoRaw) {
+      if (!prazoRaw) return '';
+      const clean = prazoRaw.trim().toLowerCase();
+      const dmMatch = clean.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/);
+      if (dmMatch) {
+        const day = dmMatch[1].padStart(2, '0');
+        const month = dmMatch[2].padStart(2, '0');
+        let year = dmMatch[3] ? (dmMatch[3].length === 2 ? '20' + dmMatch[3] : dmMatch[3]) : '2026';
+        if (!dmMatch[3] && month === '01') year = '2027';
+        return `${year}-${month}-${day}`;
+      }
+      const monthsMap = {
+        janeiro: ['2027', '01', '31'],
+        fevereiro: ['2027', '02', '28'],
+        março: ['2027', '03', '31'],
+        marco: ['2027', '03', '31'],
+        abril: ['2027', '04', '30'],
+        maio: ['2027', '05', '31'],
+        junho: ['2027', '06', '30'],
+        julho: ['2026', '07', '31'],
+        agosto: ['2026', '08', '31'],
+        setembro: ['2026', '09', '30'],
+        outubro: ['2026', '10', '31'],
+        novembro: ['2026', '11', '30'],
+        dezembro: ['2026', '12', '31']
+      };
+      for (const [mName, [y, m, d]] of Object.entries(monthsMap)) {
+        if (clean.includes(mName)) return `${y}-${m}-${d}`;
+      }
+      return '';
+    }
+
+    function matchBulkAssignee(envolvidosRaw) {
+      if (!envolvidosRaw) return currentSession?.userId || 'u_rafaela';
+      const candidates = envolvidosRaw.split(/[,;/]/).map(s => s.trim().toLowerCase()).filter(Boolean);
+      for (const cand of candidates) {
+        const firstToken = cand.split(/\s+/)[0];
+        if (firstToken.length < 3) continue;
+        const found = state.team.find(m => m.isActive !== false && m.name.toLowerCase().includes(firstToken));
+        if (found) return found.id;
+      }
+      return currentSession?.userId || 'u_rafaela';
+    }
+
+    function parseBulkTasksText(rawText) {
+      const lines = rawText.split(/\r?\n/);
+      const items = [];
+      let currentBlockContext = '';
+      let currentTask = null;
+
+      const flushTask = () => {
+        if (!currentTask) return;
+        if (currentTask.blockContext) {
+          currentTask.descLines.push(`Marco: ${currentTask.blockContext}`);
+        }
+        currentTask.description = currentTask.descLines.join('\n').trim();
+        delete currentTask.descLines;
+        delete currentTask.blockContext;
+        items.push(currentTask);
+        currentTask = null;
+      };
+
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line) {
+          if (currentTask && currentTask.descLines.length) currentTask.descLines.push('');
+          continue;
+        }
+
+        // Captura linhas de etapa ("Até 09/12: ...") apenas como contexto informativo na descrição
+        if (/^até\s+/i.test(line) && !/^\d+[\.\)]\s+/.test(line)) {
+          flushTask();
+          currentBlockContext = line;
+          continue;
+        }
+
+        const taskHeaderMatch = line.match(/^(\d+)[\.\)]\s+(.+)$/);
+        if (taskHeaderMatch) {
+          flushTask();
+          currentTask = {
+            title: taskHeaderMatch[2].trim(),
+            blockContext: currentBlockContext,
+            descLines: [],
+            envolvidosRaw: '',
+            due: '',
+            assigneeId: currentSession?.userId || 'u_rafaela'
+          };
+          continue;
+        }
+
+        if (currentTask && (/^envolvidos\s*:/i.test(line) || /^prazo\s*:/i.test(line))) {
+          const envMatch = line.match(/envolvidos\s*:\s*([^·|]+)/i);
+          const prazoMatch = line.match(/prazo\s*:\s*(.+)$/i);
+          if (envMatch) {
+            currentTask.envolvidosRaw = envMatch[1].trim();
+            currentTask.assigneeId = matchBulkAssignee(currentTask.envolvidosRaw);
+          }
+          if (prazoMatch) {
+            currentTask.due = parseBulkDateToken(prazoMatch[1].trim());
+          }
+          if (currentTask.envolvidosRaw) {
+            currentTask.descLines.push(`Envolvidos: ${currentTask.envolvidosRaw}`);
+          }
+          continue;
+        }
+
+        if (currentTask) {
+          currentTask.descLines.push(rawLine.trimEnd());
+        }
+      }
+
+      flushTask();
+      return items;
+    }
+
+    function previewBulkTasks() {
+      const raw = document.getElementById('bulk-task-raw').value;
+      const selectedEpicId = document.getElementById('bulk-task-epic').value;
+      const selectedEpic = selectedEpicId ? state.epics.find(e => e.id === selectedEpicId) : null;
+      parsedBulkBatch = parseBulkTasksText(raw);
+
+      const countEl = document.getElementById('bulk-preview-count');
+      const listEl = document.getElementById('bulk-preview-list');
+      const btnEl = document.getElementById('bulk-import-submit-btn');
+
+      countEl.textContent = `${parsedBulkBatch.length} tarefa(s) identificada(s)`;
+      btnEl.disabled = parsedBulkBatch.length === 0;
+
+      if (!parsedBulkBatch.length) {
+        listEl.innerHTML = `<div class="t-micro">Cole o texto numerado (1., 2., 3...) para visualizar antes de importar.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = parsedBulkBatch.map((item, idx) => {
+        const member = state.team.find(m => m.id === item.assigneeId);
+        const epicText = selectedEpic ? `${selectedEpic.code} • ${selectedEpic.title}` : 'Direto no projeto';
+        return `
+          <div style="background:var(--white);border:1px solid var(--line);border-radius:6px;padding:7px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <div style="min-width:0;flex:1">
+              <div style="font-size:12px;font-weight:700;color:var(--navy)">${idx + 1}. ${escapeHtmlText(item.title)}</div>
+              <div class="t-micro">Vínculo: <strong>${escapeHtmlText(epicText)}</strong> • Resp.: ${escapeHtmlText(member ? member.name : 'Você')}</div>
+            </div>
+            <span class="tag tag--mint">${item.due || 'Sem prazo'}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function executeBulkTaskImport() {
+      if (!guardEditorAction() || !parsedBulkBatch.length) return;
+      const projectId = document.getElementById('bulk-task-project').value;
+      const epicId = document.getElementById('bulk-task-epic').value || '';
+      const priority = document.getElementById('bulk-task-priority').value || 'Alta';
+      const proj = getProject(projectId);
+      if (!proj) return;
+
+      const btn = document.getElementById('bulk-import-submit-btn');
+      btn.disabled = true;
+      btn.textContent = 'Importando...';
+
+      const inheritedColor = getEpic(epicId)?.color || proj.color || '#07384D';
+      const firstStatus = [...state.statuses].sort((a, b) => (a.position || 0) - (b.position || 0))[0]?.id || 'todo';
+
+      for (const item of parsedBulkBatch) {
+        const taskCode = getNextCode(state.tasks, 'T');
+        const newTask = {
+          id: 't_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          code: taskCode,
+          title: item.title,
+          projectId: projectId,
+          epicId: epicId,
+          assigneeId: item.assigneeId,
+          createdBy: currentSession?.userId || 'u_rafaela',
+          area: proj.category || 'Operações e PMOC',
+          priority: priority,
+          status: firstStatus,
+          color: inheritedColor,
+          due: item.due || '',
+          recurrence: 'none',
+          cycleCount: 1,
+          position: state.tasks.length,
+          description: item.description
+        };
+        state.tasks.push(newTask);
+        await safeDbUpsert('vulp_tasks', toDbTask(newTask));
+      }
+
+      saveLocalCache();
+      populateSelectOptions();
+      closeModal('bulk-task-modal');
+      btn.textContent = 'Criar tarefas no projeto';
+      refreshCurrentView();
+      showToast(`${parsedBulkBatch.length} tarefa(s) criada(s) sem gerar épicos.`);
+    }
 
     // Inicialização
     initSession();
