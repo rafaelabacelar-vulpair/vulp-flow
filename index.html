@@ -2649,7 +2649,7 @@
         </button>
       </div>
 
-      <div style="display:grid;grid-template-columns:1fr 1fr 140px;gap:10px">
+      <div class="modal-grid-2">
         <div class="field">
           <label class="field__label">Projeto de destino</label>
           <select id="bulk-task-project" class="field__input" onchange="onBulkProjectChange()"></select>
@@ -2660,8 +2660,18 @@
             <option value="">Sem épico (direto no projeto)</option>
           </select>
         </div>
+      </div>
+
+      <div class="modal-grid-2">
         <div class="field">
-          <label class="field__label">Prioridade</label>
+          <label class="field__label">Responsável nas tarefas</label>
+          <select id="bulk-task-assignee-mode" class="field__input" onchange="previewBulkTasks()">
+            <option value="UNASSIGNED" selected>Sem responsável por enquanto</option>
+            <option value="AUTO">Identificar por "Envolvidos:" (ou deixar sem resp.)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="field__label">Prioridade padrão</label>
           <select id="bulk-task-priority" class="field__input" onchange="previewBulkTasks()">
             <option value="Alta" selected>Alta</option>
             <option value="Média">Média</option>
@@ -3840,7 +3850,9 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       st.projects.forEach(p => { if (!p.ownerId || FICTITIOUS_USER_IDS.has(p.ownerId)) p.ownerId = 'u_rafaela'; });
       st.epics.forEach(e => { if (!e.ownerId || FICTITIOUS_USER_IDS.has(e.ownerId)) e.ownerId = 'u_rafaela'; });
       st.tasks.forEach(t => {
-        if (!t.assigneeId || FICTITIOUS_USER_IDS.has(t.assigneeId)) t.assigneeId = 'u_rafaela';
+        if (t.assigneeId === 'unassigned') t.assigneeId = '';
+        if (t.assigneeId && FICTITIOUS_USER_IDS.has(t.assigneeId)) t.assigneeId = 'u_rafaela';
+        if (t.assigneeId === undefined || t.assigneeId === null) t.assigneeId = '';
         if (!t.createdBy) t.createdBy = t.assigneeId || 'u_rafaela';
         if (!t.area) {
           const p = st.projects.find(x => x.id === t.projectId);
@@ -4039,27 +4051,30 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
         const allowed = new Set(parseAllowedProjects(u.allowedProjects));
         return state.tasks.filter(t =>
           t.projectId && allowed.has(t.projectId) &&
-          (t.assigneeId === u.id || t.createdBy === u.id || t.assigneeId === 'team_all')
+          (!t.assigneeId || t.assigneeId === u.id || t.createdBy === u.id || t.assigneeId === 'team_all')
         );
       }
 
       if (u.accessLevel === 'manager') {
         const subs = getSubordinateIds(u.id);
         const teamIds = new Set([u.id, ...subs]);
+        const visProjIds = new Set(getVisibleProjectsForCurrentUser().map(p => p.id));
         return state.tasks.filter(t =>
           teamIds.has(t.assigneeId) ||
           teamIds.has(t.createdBy) ||
           t.assigneeId === 'team_all' ||
+          (!t.assigneeId && ((t.projectId && visProjIds.has(t.projectId)) || t.area === u.area)) ||
           (!t.projectId && t.area === u.area)
         );
       }
 
-      // member (Liderado): vê no Kanban apenas suas próprias tarefas, as que criou, as da equipe ('team_all') ou rotinas da sua área.
-      // Tarefas de outras pessoas no mesmo projeto (mesmo que seja líder do projeto) aparecem apenas na aba Projetos!
+      // member (Liderado): vê no Kanban suas próprias tarefas, as que criou, as da equipe ('team_all'), rotinas da sua área ou tarefas sem responsável dos seus projetos.
+      const visProjIds = new Set(getVisibleProjectsForCurrentUser().map(p => p.id));
       return state.tasks.filter(t =>
         t.assigneeId === u.id ||
         t.createdBy === u.id ||
         t.assigneeId === 'team_all' ||
+        (!t.assigneeId && ((t.projectId && visProjIds.has(t.projectId)) || t.area === u.area)) ||
         (!t.projectId && t.area === u.area)
       );
     }
@@ -4660,10 +4675,12 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
     }
 
     function getMember(id) {
+      if (!id || id === 'unassigned') return { id: '', name: 'Sem responsável', role: 'A definir', area: 'Geral', accessLevel: 'member', isUnassigned: true };
       if (id === 'team_all') return { id: 'team_all', name: 'Juntos (Equipe)', role: 'Colaborativo', area: 'Geral', accessLevel: 'member' };
-      return state.team.find(m => m.id === id) || { name: 'Rafaela Bacelar', role: 'Admin Master', area: 'Operações e PMOC', accessLevel: 'admin' };
+      return state.team.find(m => m.id === id) || { id: '', name: 'Sem responsável', role: 'A definir', area: 'Geral', accessLevel: 'member', isUnassigned: true };
     }
     function getInitials(name) {
+      if (name === 'Sem responsável') return '—';
       if (name === 'Juntos (Equipe)') return 'EQ';
       return name.split(' ').filter(Boolean).slice(0, 2).map(p => p[0].toUpperCase()).join('') || '?';
     }
@@ -4683,7 +4700,8 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
 
     function getMemberColorTheme(memberOrId) {
       const m = (memberOrId && typeof memberOrId === 'object') ? memberOrId : getMember(memberOrId);
-      const id = m?.id || 'u_rafaela';
+      if (!m || !m.id || m.isUnassigned) return { bg: '#F7FCFD', fg: '#3C6776', border: '#D4E8ED', isDashed: true };
+      const id = m.id;
       if (id === 'team_all') return { bg: '#E6F8FA', fg: '#07384D', border: '#07384D' };
       const idx = state.team.findIndex(x => x.id === id);
       if (idx >= 0) {
@@ -4697,7 +4715,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
 
     function getMemberAvatarStyle(memberOrId) {
       const th = getMemberColorTheme(memberOrId);
-      return `background:${th.bg};color:${th.fg};border:1px solid ${th.border};`;
+      return `background:${th.bg};color:${th.fg};border:1px ${th.isDashed ? 'dashed' : 'solid'} ${th.border};`;
     }
     function getProject(id) { return state.projects.find(p => p.id === id) || null; }
     function getEpic(id) { return state.epics.find(e => e.id === id) || null; }
@@ -4836,9 +4854,9 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       } else if (curU && curU.accessLevel === 'member') {
         filterableMembers = filterableMembers.filter(m => m.id === curU.id || m.area === curU.area);
       }
-      assFilter.innerHTML = '<option value="ALL">Responsável: Todos</option><option value="team_all">Juntos (Equipe)</option>' +
+      assFilter.innerHTML = '<option value="ALL">Responsável: Todos</option><option value="UNASSIGNED">Sem responsável</option><option value="team_all">Juntos (Equipe)</option>' +
         filterableMembers.map(m => `<option value="${m.id}">${m.name}</option>`).join('');
-      assFilter.value = (curAss === 'ALL' || curAss === 'team_all' || filterableMembers.some(m => m.id === curAss)) ? (curAss || 'ALL') : 'ALL';
+      assFilter.value = (curAss === 'ALL' || curAss === 'UNASSIGNED' || curAss === 'team_all' || filterableMembers.some(m => m.id === curAss)) ? (curAss || 'ALL') : 'ALL';
       assFilter.classList.toggle('is-filtered', assFilter.value !== 'ALL');
 
       ['cascade-project-filter', 'wiki-project-filter'].forEach(id => {
@@ -5094,7 +5112,8 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
         if (epic !== 'ALL' && t.epicId !== epic) return false;
         const taskArea = t.area || getProject(t.projectId)?.category || '';
         if (area !== 'ALL' && taskArea !== area) return false;
-        if (ass !== 'ALL' && t.assigneeId !== ass) return false;
+        if (ass === 'UNASSIGNED' && t.assigneeId) return false;
+        if (ass !== 'ALL' && ass !== 'UNASSIGNED' && t.assigneeId !== ass) return false;
         const spec = parseRecurrenceSpec(t.recurrence, t.due);
         if (rec === 'RECURRING' && spec.mode !== 'period') return false;
         if (rec === 'INFINITE' && (spec.mode !== 'period' || Boolean(spec.end))) return false;
@@ -5277,7 +5296,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
 
             <div style="display:flex;align-items:center;gap:6px;margin-left:auto">
               ${t.due ? `<span class="t-micro">${t.due.slice(5).split('-').reverse().join('/')}</span>` : ''}
-              <span class="tag" style="${getMemberAvatarStyle(member)}font-size:10px;padding:1px 7px" title="Responsável: ${member.name}">${member.name.split(' ')[0]}</span>
+              <span class="tag" style="${getMemberAvatarStyle(member)}font-size:10px;padding:1px 7px" title="Responsável: ${member.name}">${member.isUnassigned ? 'Sem resp.' : member.name.split(' ')[0]}</span>
             </div>
           </div>
         </article>
@@ -6002,7 +6021,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
 
           <div class="jira-task-row__right" onclick="event.stopPropagation()">
             ${t.due ? `<span class="t-micro">${t.due.slice(5).split('-').reverse().join('/')}</span>` : ''}
-            <span class="tag" style="${getMemberAvatarStyle(member)}font-size:10px;padding:2px 8px" title="${member.name}">${member.name.split(' ')[0]}</span>
+            <span class="tag" style="${getMemberAvatarStyle(member)}font-size:10px;padding:2px 8px" title="${member.name}">${member.isUnassigned ? 'Sem resp.' : member.name.split(' ')[0]}</span>
             ${!editable ? `<span class="tag tag--mint">${getStatusMeta(t.status).label}</span>` : `
               <select class="filter-select" style="height:26px;font-size:11px;padding:0 8px" onchange="changeTaskStatus('${t.id}', this.value)">
                 ${[...state.statuses].sort((a,b)=>(a.position||0)-(b.position||0)).map(s => `<option value="${s.id}" ${t.status === s.id ? 'selected' : ''}>${s.label}</option>`).join('')}
@@ -6221,7 +6240,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
         assignableUsers = state.team.filter(m => (m.isActive !== false || (existingTask && m.id === existingTask.assigneeId)) && m.accessLevel !== 'viewer' && m.accessLevel !== 'project_guest');
       }
 
-      assSel.innerHTML = '<option value="team_all">Juntos (Toda a equipe)</option>' +
+      assSel.innerHTML = '<option value="">Sem responsável (a definir)</option><option value="team_all">Juntos (Toda a equipe)</option>' +
         assignableUsers.map(m => `<option value="${m.id}">${m.name} — ${m.area || getRoleLabel(m.accessLevel)}</option>`).join('');
 
       const statusSel = document.getElementById('task-status');
@@ -6247,7 +6266,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
           areaSel.value = t.area || state.categories[0];
         }
 
-        assSel.value = t.assigneeId || 'u_rafaela';
+        assSel.value = t.assigneeId || '';
         document.getElementById('task-status').value = state.statuses.some(s => s.id === t.status) ? t.status : (sortedStatuses[0]?.id || 'todo');
         document.getElementById('task-priority').value = t.priority || 'Média';
         document.getElementById('task-desc').value = t.description || '';
@@ -6288,7 +6307,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
           areaSel.value = u?.area || state.categories[0];
         }
 
-        assSel.value = u ? u.id : 'u_rafaela';
+        assSel.value = '';
         document.getElementById('task-status').value = state.statuses[0]?.id || 'todo';
         document.getElementById('task-priority').value = 'Média';
         document.getElementById('task-desc').value = '';
@@ -9525,7 +9544,8 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
     }
 
     function matchBulkAssignee(envolvidosRaw) {
-      if (!envolvidosRaw) return currentSession?.userId || 'u_rafaela';
+      const mode = document.getElementById('bulk-task-assignee-mode')?.value || 'UNASSIGNED';
+      if (mode === 'UNASSIGNED' || !envolvidosRaw) return '';
       const candidates = envolvidosRaw.split(/[,;/]/).map(s => s.trim().toLowerCase()).filter(Boolean);
       for (const cand of candidates) {
         const firstToken = cand.split(/\s+/)[0];
@@ -9533,7 +9553,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
         const found = state.team.find(m => m.isActive !== false && m.name.toLowerCase().includes(firstToken));
         if (found) return found.id;
       }
-      return currentSession?.userId || 'u_rafaela';
+      return '';
     }
 
     function parseBulkTasksText(rawText) {
@@ -9577,7 +9597,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
             descLines: [],
             envolvidosRaw: '',
             due: '',
-            assigneeId: currentSession?.userId || 'u_rafaela'
+            assigneeId: ''
           };
           continue;
         }
@@ -9626,13 +9646,13 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       }
 
       listEl.innerHTML = parsedBulkBatch.map((item, idx) => {
-        const member = state.team.find(m => m.id === item.assigneeId);
+        const member = item.assigneeId ? state.team.find(m => m.id === item.assigneeId) : null;
         const epicText = selectedEpic ? `${selectedEpic.code} • ${selectedEpic.title}` : 'Direto no projeto';
         return `
           <div style="background:var(--white);border:1px solid var(--line);border-radius:6px;padding:7px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
             <div style="min-width:0;flex:1">
               <div style="font-size:12px;font-weight:700;color:var(--navy)">${idx + 1}. ${escapeHtmlText(item.title)}</div>
-              <div class="t-micro">Vínculo: <strong>${escapeHtmlText(epicText)}</strong> • Resp.: ${escapeHtmlText(member ? member.name : 'Você')}</div>
+              <div class="t-micro">Vínculo: <strong>${escapeHtmlText(epicText)}</strong> • Resp.: <strong>${escapeHtmlText(member ? member.name : 'Sem responsável')}</strong></div>
             </div>
             <span class="tag tag--mint">${item.due || 'Sem prazo'}</span>
           </div>
