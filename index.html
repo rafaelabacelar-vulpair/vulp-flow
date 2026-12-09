@@ -4137,7 +4137,21 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
 
     function applyUrlQueryFilters() {
       const params = new URLSearchParams(window.location.search);
+      const docParam = params.get('doc');
       const projParam = params.get('projeto');
+
+      if (docParam) {
+        const visDocs = getVisibleDocsForCurrentUser();
+        const targetDoc = visDocs.find(d => d.id === docParam);
+        if (targetDoc) {
+          const f3 = document.getElementById('wiki-project-filter');
+          if (f3 && targetDoc.projectId) f3.value = targetDoc.projectId;
+          activeGlobalDocId = targetDoc.id;
+          switchView('docs', true);
+          return;
+        }
+      }
+
       if (projParam && state.projects.some(p => p.id === projParam)) {
         const f1 = document.getElementById('filter-project');
         const f2 = document.getElementById('cascade-project-filter');
@@ -4525,6 +4539,15 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
         applySessionPermissions();
       }
       populateSelectOptions();
+      const urlDocId = new URLSearchParams(window.location.search).get('doc');
+      if (currentSession && urlDocId && !window._urlDocOpenedOnce) {
+        const visDocs = getVisibleDocsForCurrentUser();
+        if (visDocs.some(d => d.id === urlDocId)) {
+          window._urlDocOpenedOnce = true;
+          applyUrlQueryFilters();
+          return;
+        }
+      }
       refreshCurrentView();
     }
 
@@ -4769,7 +4792,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
         showToast('Acesso restrito aos projetos compartilhados.');
         return;
       }
-      if (view === 'docs') {
+      if (view === 'docs' && !arguments[1]) {
         activeGlobalDocId = null;
       }
       currentView = view;
@@ -7337,8 +7360,26 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       renderGlobalWiki();
     }
 
+    function buildDocDirectUrl(docId) {
+      const doc = state.docs.find(d => d.id === docId);
+      const url = new URL(window.location.origin + window.location.pathname);
+      if (doc && doc.projectId) url.searchParams.set('projeto', doc.projectId);
+      url.searchParams.set('doc', docId);
+      return url.toString();
+    }
+
+    function copyDocDirectLink(docId) {
+      const link = buildDocDirectUrl(docId);
+      navigator.clipboard.writeText(link);
+      showToast('Link direto do documento copiado!');
+    }
+
     function openDocumentReader(docId) {
       activeGlobalDocId = docId;
+      try {
+        const nextUrl = buildDocDirectUrl(docId);
+        window.history.replaceState({}, '', nextUrl);
+      } catch (e) {}
       renderGlobalWiki();
     }
 
@@ -7587,6 +7628,11 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
     function closeDocumentReader() {
       stopDocSpeech(true);
       activeGlobalDocId = null;
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('doc');
+        window.history.replaceState({}, '', url.toString());
+      } catch (e) {}
       renderGlobalWiki();
     }
 
@@ -7658,6 +7704,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
                 <button type="button" class="icon-btn" style="width:26px;height:26px" title="Mais opções" onclick="toggleCardDropdownMenu('doc-menu-${d.id}', event)">•••</button>
                 <div class="card-menu-dropdown" id="doc-menu-${d.id}">
                   <button type="button" class="card-menu-item" onclick="openDocumentReader('${d.id}')">${dIsLink ? 'Abrir detalhes e prévia' : 'Abrir / editar página'}</button>
+                  <button type="button" class="card-menu-item" onclick="copyDocDirectLink('${d.id}')">Copiar link direto</button>
                   ${dIsLink ? `<button type="button" class="card-menu-item" onclick="copyExternalDocUrl('${d.id}')">Copiar link</button>` : ''}
                   ${(dIsLink && editable) ? `<button type="button" class="card-menu-item" onclick="openUpdateLinkVersionModal('${d.id}')">Atualizar link / v${dVer + 1}</button>` : ''}
                   ${(!dIsLink && editable) ? `<button type="button" class="card-menu-item" onclick="openUploadNewVersionModal('${d.id}')">Subir nova versão</button>` : ''}
@@ -7843,6 +7890,7 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
 
               <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
                 ${!isLinkDoc && !isHtmlDoc && editable ? `<span class="t-micro" id="conf-save-status">Salvo</span>` : ''}
+                <button type="button" class="btn btn--sm btn--teal" onclick="copyDocDirectLink('${doc.id}')" title="Copiar link direto deste documento">Copiar link</button>
                 ${isLinkDoc ? `
                   <a href="${escapeHtmlText(doc.externalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn--sm btn--primary">${linkInfo.actionLabel}</a>
                 ` : ''}
