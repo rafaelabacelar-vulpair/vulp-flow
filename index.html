@@ -373,7 +373,7 @@
        ========================================================================== */
     .app-shell {
       display: grid;
-      grid-template-columns: 248px 1fr;
+      grid-template-columns: 248px minmax(0, 1fr);
       min-height: 100vh;
     }
 
@@ -583,13 +583,17 @@
 
     .workspace {
       padding: 20px 28px;
-      max-width: 1520px;
       width: 100%;
-      margin: 0 auto;
+      min-width: 0;
+      margin: 0;
       display: flex;
       flex-direction: column;
       gap: 18px;
       flex: 1;
+    }
+    .workspace > section {
+      width: 100%;
+      min-width: 0;
     }
 
     /* Barra de Filtros Unificada e Ancorada */
@@ -985,6 +989,8 @@
        ABA 2: PROJETOS (ÁRVORE EXPANSÍVEL: PROJETO -> ÉPICOS -> TAREFAS)
        ========================================================================== */
     .cascade-container {
+      width: 100%;
+      min-width: 0;
       display: flex;
       flex-direction: column;
       gap: 20px;
@@ -1217,6 +1223,9 @@
        GANTT / LINHA DO TEMPO DE PROJETOS E ÉPICOS (CLEAN & COMPACTO)
        ========================================================================== */
     .gantt-shell {
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
       border: 1px solid var(--line);
       border-radius: var(--radius-lg);
       background: var(--white);
@@ -2259,7 +2268,7 @@
             </div>
           </div>
 
-          <div id="tasks-container"></div>
+          <div id="tasks-container" style="width:100%;min-width:0"></div>
         </section>
 
         <!-- ====================================================================
@@ -2322,7 +2331,7 @@
               <button type="button" class="btn btn--xs btn--ghost" onclick="toggleAllDocProjectBlocks(false)">Recolher tudo</button>
             </div>
           </div>
-          <div id="global-wiki-container"></div>
+          <div id="global-wiki-container" style="width:100%;min-width:0"></div>
         </section>
 
         <!-- ====================================================================
@@ -4061,18 +4070,17 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
         const visProjIds = new Set(getVisibleProjectsForCurrentUser().map(p => p.id));
         return state.tasks.filter(t =>
           teamIds.has(t.assigneeId) ||
-          teamIds.has(t.createdBy) ||
           t.assigneeId === 'team_all' ||
           (!t.assigneeId && ((t.projectId && visProjIds.has(t.projectId)) || t.area === u.area)) ||
           (!t.projectId && t.area === u.area)
         );
       }
 
-      // member (Liderado): vê no Kanban suas próprias tarefas, as que criou, as da equipe ('team_all'), rotinas da sua área ou tarefas sem responsável dos seus projetos.
+      // member (Liderado): vê no Kanban suas próprias tarefas, as da equipe ('team_all'), rotinas da sua área ou tarefas sem responsável dos seus projetos.
+      // Tarefas criadas para pessoas de outros times aparecem dentro da aba Projetos, sem poluir o Kanban.
       const visProjIds = new Set(getVisibleProjectsForCurrentUser().map(p => p.id));
       return state.tasks.filter(t =>
         t.assigneeId === u.id ||
-        t.createdBy === u.id ||
         t.assigneeId === 'team_all' ||
         (!t.assigneeId && ((t.projectId && visProjIds.has(t.projectId)) || t.area === u.area)) ||
         (!t.projectId && t.area === u.area)
@@ -6233,15 +6241,21 @@ do $$ begin alter publication supabase_realtime add table public.vulp_statuses; 
       let assignableUsers;
       if (isProjectGuest()) {
         assignableUsers = state.team.filter(m => (m.isActive !== false || (existingTask && m.id === existingTask.assigneeId)) && m.accessLevel !== 'viewer' && (m.accessLevel !== 'project_guest' || parseAllowedProjects(m.allowedProjects).some(pid => visProjects.some(vp => vp.id === pid))));
+        assSel.innerHTML = '<option value="">Sem responsável (a definir)</option><option value="team_all">Juntos (Toda a equipe)</option>' +
+          assignableUsers.map(m => `<option value="${m.id}">${m.name} — ${m.area || getRoleLabel(m.accessLevel)}</option>`).join('');
       } else if (u && u.accessLevel === 'manager') {
         const subs = getSubordinateIds(u.id);
-        assignableUsers = state.team.filter(m => (m.isActive !== false && (m.id === u.id || subs.has(m.id))) || (existingTask && m.id === existingTask.assigneeId));
+        const allActive = state.team.filter(m => (m.isActive !== false || (existingTask && m.id === existingTask.assigneeId)) && m.accessLevel !== 'viewer');
+        const myTeamUsers = allActive.filter(m => m.id === u.id || subs.has(m.id));
+        const otherTeamUsers = allActive.filter(m => m.id !== u.id && !subs.has(m.id));
+        assSel.innerHTML = '<option value="">Sem responsável (a definir)</option><option value="team_all">Juntos (Toda a equipe)</option>' +
+          (myTeamUsers.length ? `<optgroup label="Meu time (${u.area})">${myTeamUsers.map(m => `<option value="${m.id}">${m.name} — ${m.role || getRoleLabel(m.accessLevel)}</option>`).join('')}</optgroup>` : '') +
+          (otherTeamUsers.length ? `<optgroup label="Outras áreas (aparece no Projeto e no Kanban do responsável)">${otherTeamUsers.map(m => `<option value="${m.id}">${m.name} — ${m.area || getRoleLabel(m.accessLevel)}</option>`).join('')}</optgroup>` : '');
       } else {
-        assignableUsers = state.team.filter(m => (m.isActive !== false || (existingTask && m.id === existingTask.assigneeId)) && m.accessLevel !== 'viewer' && m.accessLevel !== 'project_guest');
+        assignableUsers = state.team.filter(m => (m.isActive !== false || (existingTask && m.id === existingTask.assigneeId)) && m.accessLevel !== 'viewer');
+        assSel.innerHTML = '<option value="">Sem responsável (a definir)</option><option value="team_all">Juntos (Toda a equipe)</option>' +
+          assignableUsers.map(m => `<option value="${m.id}">${m.name} — ${m.area || getRoleLabel(m.accessLevel)}</option>`).join('');
       }
-
-      assSel.innerHTML = '<option value="">Sem responsável (a definir)</option><option value="team_all">Juntos (Toda a equipe)</option>' +
-        assignableUsers.map(m => `<option value="${m.id}">${m.name} — ${m.area || getRoleLabel(m.accessLevel)}</option>`).join('');
 
       const statusSel = document.getElementById('task-status');
       const sortedStatuses = [...state.statuses].sort((a, b) => (a.position || 0) - (b.position || 0));
